@@ -35,6 +35,23 @@ class ScannerAdapter(ABC):
 
     name: str = ""
 
+    def __init__(self) -> None:
+        self.diagnostics: list[dict[str, Any]] = []
+
+    def record_diagnostic(
+        self,
+        code: str,
+        message: str,
+        **context: Any,
+    ) -> None:
+        """Record a structured, non-fatal ingestion warning."""
+        self.diagnostics.append({
+            "code": code,
+            "severity": "warning",
+            "message": message,
+            "context": context,
+        })
+
     @abstractmethod
     def parse(self, path: str | Path) -> list[dict[str, Any]]:
         """Parse an export into CTM-neutral scanner records."""

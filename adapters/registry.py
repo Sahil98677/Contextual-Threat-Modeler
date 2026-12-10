@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from .base import ScannerAdapter
 from .generic_json import GenericJSONAdapter
@@ -33,6 +34,16 @@ def get_adapter(name: str) -> ScannerAdapter:
 
 def parse_export(name: str, path: str | Path) -> list[dict]:
     return get_adapter(name).parse(path)
+
+
+def parse_export_with_diagnostics(
+    name: str,
+    path: str | Path,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Parse an export and return structured non-fatal ingestion warnings."""
+    adapter = get_adapter(name)
+    records = adapter.parse(path)
+    return records, adapter.diagnostics
 
 
 def list_adapters() -> list[str]:

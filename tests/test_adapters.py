@@ -9,7 +9,7 @@ from adapters.nessus import NessusAdapter
 from adapters.nmap import NmapAdapter
 from adapters.nuclei import NucleiAdapter
 from adapters.qualys import QualysCSVAdapter, QualysXMLAdapter
-from adapters.registry import get_adapter, list_adapters
+from adapters.registry import get_adapter, list_adapters, parse_export_with_diagnostics
 from adapters.trivy import TrivyAdapter
 
 
@@ -273,7 +273,9 @@ def test_nessus_adapter(tmp_path: Path):
     path = tmp_path / "scan.nessus"
     path.write_text(
         '<NessusClientData_v2><Report><ReportHost name="10.0.0.4">'
-        '<ReportItem pluginID="123" pluginName="Demo" severity="3" port="443" protocol="tcp">'
+        '<ReportItem pluginID="123" pluginName="Demo" severity="3" port="443" protocol="tcp" '
+        'risk_factor="High" cve="CVE-2024-0003" cvss_base_score="7.5" '
+        'cvss3_base_score="8.0">'
         '<description>Demo issue</description></ReportItem>'
         '</ReportHost></Report></NessusClientData_v2>',
         encoding="utf-8",
@@ -282,3 +284,151 @@ def test_nessus_adapter(tmp_path: Path):
     assert records[0]["host"] == "10.0.0.4"
     assert records[0]["plugin_id"] == "123"
     assert records[0]["severity"] == 3
+    assert records[0]["risk_factor"] == "High"
+    assert records[0]["cve"] == "CVE-2024-0003"
+    assert records[0]["cvss_v2"] == 7.5
+    assert records[0]["cvss_v3"] == 8.0
+
+
+def test_nessus_adapter_reads_child_element_metadata(tmp_path: Path):
+    path = tmp_path / "scan.nessus"
+    path.write_text(
+        '<NessusClientData_v2><Report><ReportHost name="10.0.0.5">'
+        '<ReportItem pluginID="456" pluginName="Demo" severity="4" port="443" protocol="tcp">'
+        '<risk_factor>Critical</risk_factor>'
+        '<cve>CVE-2024-0001</cve><cve>CVE-2024-0002</cve>'
+        '<cvss_base_score>7.5</cvss_base_score>'
+        '<cvss3_base_score>9.8</cvss3_base_score>'
+        '</ReportItem></ReportHost></Report></NessusClientData_v2>',
+        encoding="utf-8",
+    )
+
+    record = NessusAdapter().parse(path)[0]
+
+    assert record["risk_factor"] == "Critical"
+    assert record["cve"] == "CVE-2024-0001, CVE-2024-0002"
+    assert record["cvss_v2"] == 7.5
+    assert record["cvss_v3"] == 9.8
+
+
+def test_nessus_adapter_reads_extended_metadata(tmp_path: Path):
+    path = tmp_path / "scan.nessus"
+    path.write_text(
+        '<NessusClientData_v2><Report><ReportHost name="10.0.0.6">'
+        '<HostProperties>'
+        '<tag name="host-fqdn">app.example.test</tag>'
+        '<tag name="operating-system">Linux Kernel 6</tag>'
+        '</HostProperties>'
+        '<ReportItem pluginID="789" pluginName="Demo" pluginFamily="Web Servers" '
+        'severity="4" port="443" protocol="tcp">'
+        '<cwe>CWE-79</cwe><cwe>CWE-80</cwe>'
+        '<cvss_vector>AV:N/AC:L/Au:N/C:P/I:P/A:N</cvss_vector>'
+        '<cvss3_vector>CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N</cvss3_vector>'
+        '<exploit_available>true</exploit_available>'
+        '<exploit_framework>Metasploit</exploit_framework>'
+        '<exploit_framework>CANVAS</exploit_framework>'
+        '<synopsis>Demo synopsis</synopsis>'
+        '<see_also>https://example.test/advisory-1</see_also>'
+        '<see_also>https://example.test/advisory-2</see_also>'
+        '<vuln_publication_date>2024-01-01</vuln_publication_date>'
+        '<patch_publication_date>2024-02-01</patch_publication_date>'
+        '</ReportItem></ReportHost></Report></NessusClientData_v2>',
+        encoding="utf-8",
+    )
+
+    record = NessusAdapter().parse(path)[0]
+
+    assert record["host_fqdn"] == "app.example.test"
+    assert record["operating_system"] == "Linux Kernel 6"
+    assert record["plugin_family"] == "Web Servers"
+    assert record["cwe"] == "CWE-79, CWE-80"
+    assert record["cvss_v2_vector"].startswith("AV:N/")
+    assert record["cvss_v3_vector"].startswith("CVSS:3.1/")
+    assert record["exploit_available"] is True
+    assert record["exploit_frameworks"] == ["Metasploit", "CANVAS"]
+    assert record["synopsis"] == "Demo synopsis"
+    assert record["references"] == [
+        "https://example.test/advisory-1",
+        "https://example.test/advisory-2",
+    ]
+    assert record["vuln_publication_date"] == "2024-01-01"
+    assert record["patch_publication_date"] == "2024-02-01"
+
+
+def test_nessus_adapter_rejects_invalid_numeric_metadata(tmp_path: Path):
+    path = tmp_path / "scan.nessus"
+    path.write_text(
+        '<NessusClientData_v2><Report><ReportHost name="10.0.0.7">'
+        '<ReportItem pluginID="790" pluginName="Demo" severity="3" port="70000">'
+        '<cvss_base_score>11</cvss_base_score>'
+        '<cvss3_base_score>not-a-number</cvss3_base_score>'
+        '</ReportItem></ReportHost></Report></NessusClientData_v2>',
+        encoding="utf-8",
+    )
+
+    record = NessusAdapter().parse(path)[0]
+
+    assert record["port"] is None
+    assert record["cvss_v2"] is None
+    assert record["cvss_v3"] is None
+
+
+def test_nessus_adapter_deduplicates_exact_findings(tmp_path: Path):
+    path = tmp_path / "scan.nessus"
+    path.write_text(
+        '<NessusClientData_v2><Report><ReportHost name="10.0.0.8">'
+        '<ReportItem pluginID="800" pluginName="Demo" severity="3" port="443" '
+        'protocol="tcp"><description>First</description></ReportItem>'
+        '<ReportItem pluginID="800" pluginName="Demo" severity="3" port="443" '
+        'protocol="tcp"><description>Duplicate</description></ReportItem>'
+        '<ReportItem pluginID="801" pluginName="Other" severity="2" port="443" '
+        'protocol="tcp"><description>Distinct plugin</description></ReportItem>'
+        '</ReportHost></Report></NessusClientData_v2>',
+        encoding="utf-8",
+    )
+
+    records = NessusAdapter().parse(path)
+
+    assert len(records) == 2
+    assert records[0]["plugin_id"] == "800"
+    assert records[0]["description"] == "First"
+    assert records[1]["plugin_id"] == "801"
+
+
+def test_nessus_adapter_keeps_findings_without_plugin_ids(tmp_path: Path):
+    path = tmp_path / "scan.nessus"
+    path.write_text(
+        '<NessusClientData_v2><Report><ReportHost name="10.0.0.9">'
+        '<ReportItem pluginName="Missing ID" severity="2" port="80" protocol="tcp"/>'
+        '<ReportItem pluginName="Missing ID" severity="2" port="80" protocol="tcp"/>'
+        '</ReportHost></Report></NessusClientData_v2>',
+        encoding="utf-8",
+    )
+
+    assert len(NessusAdapter().parse(path)) == 2
+
+
+def test_nessus_adapter_returns_structured_diagnostics(tmp_path: Path):
+    path = tmp_path / "scan.nessus"
+    path.write_text(
+        '<NessusClientData_v2><Report><ReportHost name="10.0.0.10">'
+        '<ReportItem pluginID="900" pluginName="Demo" severity="invalid" port="70000">'
+        '<cvss_base_score>11</cvss_base_score>'
+        '<cvss3_base_score>not-a-number</cvss3_base_score>'
+        '</ReportItem>'
+        '<ReportItem pluginName="Missing ID" severity="2" port="80" protocol="tcp"/>'
+        '<ReportItem pluginID="900" pluginName="Demo" severity="invalid" port="70000"/>'
+        '</ReportHost></Report></NessusClientData_v2>',
+        encoding="utf-8",
+    )
+
+    records, diagnostics = parse_export_with_diagnostics("nessus", path)
+    codes = [diagnostic["code"] for diagnostic in diagnostics]
+
+    assert len(records) == 2
+    assert codes.count("invalid_port") == 2
+    assert codes.count("invalid_cvss_v2") == 1
+    assert codes.count("invalid_cvss_v3") == 1
+    assert codes.count("invalid_severity") == 2
+    assert codes.count("missing_plugin_id") == 1
+    assert codes.count("duplicate_finding") == 1

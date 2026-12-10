@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from datetime import datetime
 from typing import Any, Protocol
 
@@ -50,6 +51,50 @@ def _valid_timestamp(value: Any) -> bool:
     return parsed.tzinfo is not None and parsed.utcoffset() is not None
 
 
+def _evidence_details(
+    *,
+    evidence_type: str,
+    verification_method: str,
+    observed_at: str,
+    artifact_sha256: str | None,
+) -> dict[str, Any]:
+    if not isinstance(evidence_type, str) or not evidence_type.strip():
+        raise ValueError("evidence_type must be a non-empty string")
+    if not isinstance(verification_method, str) or not verification_method.strip():
+        raise ValueError("verification_method must be a non-empty string")
+    if not _valid_timestamp(observed_at):
+        raise ValueError("observed_at must be a timezone-aware ISO-8601 timestamp")
+    if artifact_sha256 is not None and (
+        not isinstance(artifact_sha256, str)
+        or re.fullmatch(r"[0-9a-fA-F]{64}", artifact_sha256) is None
+    ):
+        raise ValueError("artifact_sha256 must be a 64-character hexadecimal digest")
+    details: dict[str, Any] = {
+        "type": evidence_type.strip(),
+        "method": verification_method.strip(),
+        "observed_at": observed_at.strip(),
+    }
+    if artifact_sha256 is not None:
+        details["artifact_sha256"] = artifact_sha256.lower()
+    return details
+
+
+def _valid_evidence_details(value: Any) -> bool:
+    if not isinstance(value, dict):
+        return False
+    if not isinstance(value.get("type"), str) or not value["type"].strip():
+        return False
+    if not isinstance(value.get("method"), str) or not value["method"].strip():
+        return False
+    if not _valid_timestamp(value.get("observed_at")):
+        return False
+    artifact_sha256 = value.get("artifact_sha256")
+    return artifact_sha256 is None or (
+        isinstance(artifact_sha256, str)
+        and re.fullmatch(r"[0-9a-fA-F]{64}", artifact_sha256) is not None
+    )
+
+
 def has_controlled_verification(provenance: Any) -> bool:
     """Return whether provenance contains a complete CTM verification record."""
     if not isinstance(provenance, dict):
@@ -57,6 +102,10 @@ def has_controlled_verification(provenance: Any) -> bool:
 
     reviewer_id = provenance.get("reviewer_id")
     evidence_reference = provenance.get("evidence_reference")
+
+    evidence_details = provenance.get("evidence_details")
+    if evidence_details is not None and not _valid_evidence_details(evidence_details):
+        return False
 
     return (
         provenance.get("status_origin") == "ctm_verified"
@@ -103,6 +152,10 @@ def verify_audit_trail(events: Any) -> bool:
             or not isinstance(evidence_reference, str)
             or not evidence_reference.strip()
             or not _valid_timestamp(event.get("verified_at"))
+            or (
+                event.get("evidence_details") is not None
+                and not _valid_evidence_details(event.get("evidence_details"))
+            )
             or event.get("decision") not in VALID_DECISIONS
             or not isinstance(event.get("previous_status"), str)
             or not isinstance(event.get("new_status"), str)
@@ -145,7 +198,7 @@ def restore_verification_history(
         raise ValueError("persistent verification audit decision is invalid")
 
     finding.vulnerability["status"] = last_event["new_status"]
-    finding.evidence["validation_provenance"] = {
+    provenance = {
         "status_origin": "ctm_verified" if decision == "verified" else "ctm_reviewed",
         "independently_verified": decision == "verified",
         "decision": decision,
@@ -153,6 +206,9 @@ def restore_verification_history(
         "verified_at": last_event["verified_at"],
         "evidence_reference": last_event["evidence_reference"],
     }
+    if last_event.get("evidence_details") is not None:
+        provenance["evidence_details"] = last_event["evidence_details"]
+    finding.evidence["validation_provenance"] = provenance
     finding.evidence[AUDIT_TRAIL_KEY] = events
 
 
@@ -165,6 +221,10 @@ def record_verification(
     verified_at: str,
     decision: str,
     status: str = "validated",
+    evidence_type: str = "reference",
+    verification_method: str = "unspecified",
+    observed_at: str | None = None,
+    artifact_sha256: str | None = None,
 ) -> None:
     """Record a review result on a CTM finding.
 
@@ -181,6 +241,13 @@ def record_verification(
 
     if not _valid_timestamp(verified_at):
         raise ValueError("verified_at must be a timezone-aware ISO-8601 timestamp")
+
+    evidence_details = _evidence_details(
+        evidence_type=evidence_type,
+        verification_method=verification_method,
+        observed_at=observed_at or verified_at,
+        artifact_sha256=artifact_sha256,
+    )
 
     if not isinstance(decision, str) or decision not in VALID_DECISIONS:
         raise ValueError("decision must be 'verified' or 'rejected'")
@@ -220,6 +287,7 @@ def record_verification(
     event = {
         "reviewer_id": reviewer_id.strip(),
         "evidence_reference": evidence_reference.strip(),
+        "evidence_details": evidence_details,
         "verified_at": verified_at.strip(),
         "decision": decision,
         "previous_status": previous_status,
@@ -238,14 +306,16 @@ def record_verification(
         origin = "ctm_reviewed"
         independently_verified = False
 
-    finding.evidence["validation_provenance"] = {
+    provenance = {
         "status_origin": origin,
         "independently_verified": independently_verified,
         "decision": decision,
         "reviewer_id": reviewer_id.strip(),
         "verified_at": verified_at.strip(),
         "evidence_reference": evidence_reference.strip(),
+        "evidence_details": evidence_details,
     }
+    finding.evidence["validation_provenance"] = provenance
 
     audit_trail.append(event)
     finding.evidence[AUDIT_TRAIL_KEY] = audit_trail

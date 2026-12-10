@@ -196,6 +196,60 @@ def test_controlled_verification_records_audit_fields(audit_store):
     assert calculate_confidence(finding) == 0.95
 
 
+def test_verification_records_structured_evidence(audit_store):
+    finding = _finding()
+    artifact_hash = "a" * 64
+
+    record_verification(
+        finding,
+        authorizer=_TestAuthorizer(),
+        audit_store=audit_store,
+        evidence_reference="SEC-REVIEW-EVIDENCE",
+        verified_at="2026-10-15T10:30:00+00:00",
+        decision="verified",
+        evidence_type="packet-capture",
+        verification_method="manual reproduction",
+        observed_at="2026-10-15T10:25:00+00:00",
+        artifact_sha256=artifact_hash,
+    )
+
+    evidence = finding.evidence["validation_provenance"]["evidence_details"]
+    assert evidence == {
+        "type": "packet-capture",
+        "method": "manual reproduction",
+        "observed_at": "2026-10-15T10:25:00+00:00",
+        "artifact_sha256": artifact_hash,
+    }
+    assert finding.evidence["verification_audit_trail"][0]["evidence_details"] == evidence
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("evidence_type", ""),
+        ("verification_method", ""),
+        ("observed_at", "2026-10-15T10:30:00"),
+        ("artifact_sha256", "not-a-digest"),
+    ],
+)
+def test_invalid_structured_evidence_is_rejected(field, value, audit_store):
+    finding = _finding()
+    args = {
+        "authorizer": _TestAuthorizer(),
+        "audit_store": audit_store,
+        "evidence_reference": "SEC-REVIEW-EVIDENCE-INVALID",
+        "verified_at": "2026-10-15T10:30:00+00:00",
+        "decision": "verified",
+    }
+    args[field] = value
+
+    with pytest.raises(ValueError):
+        record_verification(finding, **args)
+
+    assert finding.vulnerability["status"] == "confirmed"
+    assert "verification_audit_trail" not in finding.evidence
+
+
 def test_verified_status_can_be_set_to_validated(audit_store):
     finding = _finding()
 

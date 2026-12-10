@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from ctm.enrichment import PublicEnrichmentProvider
 from ctm.scanner_engine import (
     run_scanner,
     run_scanner_dicts,
@@ -129,3 +130,62 @@ def test_scanner_diagnostics_report_ingestion_quality(tmp_path: Path):
     assert ingestion["records_analyzed"] == 1
     assert ingestion["records_dropped"] == 1
     assert ingestion["warning_codes"] == {"duplicate_finding": 1}
+
+
+def test_scanner_enrichment_is_attached_with_provenance(tmp_path: Path):
+    path = tmp_path / "report.json"
+    path.write_text(
+        json.dumps({"host": "api.example.test", "cve": "CVE-2026-0001"}),
+        encoding="utf-8",
+    )
+
+    def fetcher(url: str):
+        if "api.first.org" in url:
+            return {
+                "data": [{
+                    "cve": "CVE-2026-0001",
+                    "epss": "0.75",
+                    "percentile": "0.99",
+                }],
+            }
+        if "cisa.gov" in url:
+            return {"vulnerabilities": [{"cveID": "CVE-2026-0001"}]}
+        return {
+            "vulnerabilities": [{
+                "cve": {
+                    "published": "2026-01-01",
+                    "lastModified": "2026-02-01",
+                    "descriptions": [{"lang": "en", "value": "Example vulnerability"}],
+                    "metrics": {
+                        "cvssMetricV31": [{
+                            "cvssData": {
+                                "version": "3.1",
+                                "baseScore": "9.8",
+                                "vectorString": "CVSS:3.1/AV:N",
+                            },
+                        }],
+                    },
+                },
+            }],
+        }
+
+    with PublicEnrichmentProvider(
+        tmp_path / "enrichment.sqlite",
+        fetcher=fetcher,
+    ) as enrichment:
+        findings, _ = run_scanner_with_diagnostics(
+            "generic-json",
+            path,
+            enrichment,
+        )
+
+    metadata = findings[0].vulnerability["enrichment"]
+    assert metadata["cves"]["CVE-2026-0001"]["epss"] == 0.75
+    assert metadata["cves"]["CVE-2026-0001"]["known_exploited"] is True
+    assert metadata["cves"]["CVE-2026-0001"]["nvd"]["cvss"]["base_score"] == 9.8
+    assert metadata["summary"]["kev_count"] == 1
+    assert {source["name"] for source in metadata["sources"]} == {
+        "epss",
+        "cisa-kev",
+        "nvd",
+    }

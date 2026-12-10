@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ctm import __version__
 from ctm.engine import run
+from ctm.enrichment import PublicEnrichmentProvider
 from ctm.reporting.console import render_console
 from ctm.reporting.html_report import render_html
 from ctm.reporting.json_report import render_json
@@ -80,6 +81,16 @@ def main() -> int:
             help="Persist a risk snapshot and compare it with the previous run",
         )
         parser.add_argument(
+            "--enrich",
+            action="store_true",
+            help="Enrich CVEs with EPSS, CISA KEV, and NVD metadata",
+        )
+        parser.add_argument(
+            "--enrichment-cache",
+            default=".ctm-enrichment.sqlite",
+            help="SQLite cache for vulnerability enrichment",
+        )
+        parser.add_argument(
             "--no-color",
             action="store_true",
             help="Disable ANSI color in console output",
@@ -95,7 +106,15 @@ def main() -> int:
 
         ingestion = None
         if args.export:
-            results, ingestion = run_scanner_with_diagnostics(args.scanner, args.export)
+            if args.enrich:
+                with PublicEnrichmentProvider(args.enrichment_cache) as enrichment:
+                    results, ingestion = run_scanner_with_diagnostics(
+                        args.scanner,
+                        args.export,
+                        enrichment,
+                    )
+            else:
+                results, ingestion = run_scanner_with_diagnostics(args.scanner, args.export)
         else:
             results = run(args.input_dir)
 

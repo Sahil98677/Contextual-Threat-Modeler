@@ -8,6 +8,7 @@ from adapters.registry import parse_export_with_diagnostics
 
 from .context.asset import build_asset
 from .decision.decision_engine import decide
+from .enrichment import PublicEnrichmentProvider
 from .models import Finding
 from .scanner import normalize_scanner_records
 from .scoring.risk import calculate_risk
@@ -38,6 +39,7 @@ def _ingestion_summary(
 def run_scanner_with_diagnostics(
     scanner: str,
     export_path: str | Path,
+    enrichment: PublicEnrichmentProvider | None = None,
 ) -> tuple[list[Finding], dict[str, Any]]:
     """Run the complete pipeline and return structured ingestion quality data."""
     records, diagnostics = parse_export_with_diagnostics(scanner, export_path)
@@ -58,6 +60,14 @@ def run_scanner_with_diagnostics(
         )
 
         apply_threat_mappings(finding)
+
+        cves = [
+            cve.strip()
+            for cve in str(finding.vulnerability.get("cve", "")).split(",")
+            if cve.strip()
+        ]
+        if enrichment is not None and cves:
+            finding.vulnerability["enrichment"] = enrichment.enrich(cves)
 
         calculate_risk(finding, asset)
         finding.decision = decide(finding.score, finding.confidence)

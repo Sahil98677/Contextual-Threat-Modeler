@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<ROOT xmlns="urn:tested:qualys">
+  <HOST>
+    <IP>192.0.2.30</IP>
+    <VULN>
+      <QID>900001</QID>
+      <TITLE>Synthetic Qualys issue</TITLE>
+      <SEVERITY>4</SEVERITY>
+      <CVE_ID>CVE-2026-1004</CVE_ID>
+      <CVSS3_BASE>8.2</CVSS3_BASE>
+      <DIAGNOSIS>Synthetic compatibility finding.</DIAGNOSIS>
+      <SOLUTION>Apply the vendor remediation.</SOLUTION>
+    </VULN>
+  </HOST>
+</ROOT>

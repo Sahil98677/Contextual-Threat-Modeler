@@ -101,21 +101,14 @@ class NessusAdapter(ScannerAdapter):
     def parse(self, path: str | Path) -> list[dict[str, Any]]:
         self.diagnostics = []
         file_path = ensure_adapter_path(path)
-        root = ET.parse(file_path).getroot()
         records = []
         seen: set[tuple[Any, ...]] = set()
+        report_host_count = 0
 
-        report_hosts = [
-            element
-            for element in root.iter()
-            if _local_name(element) == "ReportHost"
-        ]
-        if not report_hosts:
-            self.record_diagnostic(
-                "no_report_hosts",
-                "The Nessus export contains no ReportHost elements.",
-            )
-        for report_host in report_hosts:
+        for _, report_host in ET.iterparse(file_path, events=("end",)):
+            if _local_name(report_host) != "ReportHost":
+                continue
+            report_host_count += 1
             host = report_host.get("name", "unknown")
             host_fqdn = _host_property(report_host, "host-fqdn")
             operating_system = _host_property(report_host, "operating-system")
@@ -221,4 +214,11 @@ class NessusAdapter(ScannerAdapter):
                         continue
                     seen.add(key)
                 records.append(record)
+            report_host.clear()
+
+        if report_host_count == 0:
+            self.record_diagnostic(
+                "no_report_hosts",
+                "The Nessus export contains no ReportHost elements.",
+            )
         return records

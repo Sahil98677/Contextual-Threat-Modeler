@@ -1,0 +1,25 @@
+{
+  "SchemaVersion": 2,
+  "Results": [
+    {
+      "Target": "registry.example.test/app:1.0",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-1003",
+          "PkgName": "synthetic-package",
+          "InstalledVersion": "1.0",
+          "FixedVersion": "1.1",
+          "Severity": "HIGH",
+          "CVSS": {
+            "nvd": {
+              "V3Score": 8.8
+            }
+          },
+          "Description": "Synthetic compatibility finding."
+        }
+      ]
+    }
+  ]
+}

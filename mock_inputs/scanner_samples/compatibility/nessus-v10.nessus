@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<NessusClientData_v2 xmlns="urn:tested:nessus">
+  <Report>
+    <ReportHost name="192.0.2.10">
+      <HostProperties>
+        <tag name="host-fqdn">app.example.test</tag>
+        <tag name="operating-system">Linux</tag>
+      </HostProperties>
+      <ReportItem pluginID="100001" pluginName="Synthetic TLS issue" pluginFamily="Web Servers" severity="3" port="443" protocol="tcp" svc_name="https">
+        <cve>CVE-2026-1001</cve>
+        <cwe>CWE-326</cwe>
+        <cvss3_base_score>8.1</cvss3_base_score>
+        <cvss3_vector>CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N</cvss3_vector>
+        <risk_factor>High</risk_factor>
+        <synopsis>Synthetic compatibility finding.</synopsis>
+        <description>Synthetic finding for parser compatibility testing.</description>
+        <solution>Apply the vendor remediation.</solution>
+      </ReportItem>
+    </ReportHost>
+  </Report>
+</NessusClientData_v2>

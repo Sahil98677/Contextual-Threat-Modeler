@@ -10,11 +10,15 @@ from defusedxml import ElementTree as ET
 from .base import ScannerAdapter, ensure_adapter_path
 
 
+def _local_name(element: ET.Element) -> str:
+    return element.tag.rsplit("}", 1)[-1]
+
+
 def _child_text(element: ET.Element, *names: str) -> str:
     for name in names:
-        child = element.find(f".//{name}")
-        if child is not None and child.text:
-            return child.text.strip()
+        for child in element.iter():
+            if _local_name(child) == name and child.text:
+                return child.text.strip()
     return ""
 
 
@@ -75,7 +79,11 @@ class QualysXMLAdapter(ScannerAdapter):
         if root is None:
             return []
         records = []
-        elements = root.findall(".//VULN") or root.findall(".//Vulnerability")
+        elements = [
+            element
+            for element in root.iter()
+            if _local_name(element) in {"VULN", "Vulnerability"}
+        ]
         parents = {child: parent for parent in root.iter() for child in parent}
 
         for vuln in elements:

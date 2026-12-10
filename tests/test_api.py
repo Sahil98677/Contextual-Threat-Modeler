@@ -10,7 +10,7 @@ from ctm.api import create_api_server
 
 @pytest.fixture
 def api_server():
-    server = create_api_server(api_key="test-api-key-123456")
+    server = create_api_server(port=0, api_key="test-api-key-123456")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}"

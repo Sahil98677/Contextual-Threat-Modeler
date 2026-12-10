@@ -62,9 +62,6 @@ def create_api_server(
             if self.path != "/v1/analyze":
                 self._send_json(404, {"error": "not_found"})
                 return
-            if not self._authorized():
-                self._send_json(401, {"error": "unauthorized"})
-                return
 
             try:
                 content_length = int(self.headers.get("Content-Length", "0"))
@@ -75,8 +72,13 @@ def create_api_server(
                 self._send_json(413, {"error": "request_too_large"})
                 return
 
+            request_body = self.rfile.read(content_length)
+            if not self._authorized():
+                self._send_json(401, {"error": "unauthorized"})
+                return
+
             try:
-                payload = json.loads(self.rfile.read(content_length))
+                payload = json.loads(request_body)
             except (json.JSONDecodeError, UnicodeDecodeError):
                 self._send_json(400, {"error": "invalid_json"})
                 return

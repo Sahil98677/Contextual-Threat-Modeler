@@ -10,8 +10,10 @@ import html
 import json
 import tempfile
 from collections.abc import Iterable
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from defusedxml.ElementTree import ParseError
 
@@ -21,7 +23,9 @@ from ctm.reporting.html_report import render_html
 from ctm.reporting.json_report import render_json
 from ctm.reporting.remediation import build_remediation_plan
 from ctm.reporting.sarif_report import render_sarif
+from ctm.reporting.workflows import apply_remediation_exception, build_workflow_summary
 from ctm.scanner_engine import run_scanner
+from ctm.verification import has_controlled_verification
 
 SCANNERS = ("generic-json", "nmap", "nuclei", "trivy", "qualys-xml", "qualys-csv", "nessus")
 
@@ -76,6 +80,261 @@ def finding_table_rows(findings: Iterable[Any]) -> list[dict[str, Any]]:
             "Endpoint": f"{finding.method} {finding.path}".strip(),
         })
     return rows
+
+
+def filter_findings(
+    findings: Iterable[Any],
+    *,
+    risk_levels: list[str],
+    decisions: list[str],
+    owners: list[str],
+    cwes: list[str],
+    cves: list[str],
+    statuses: list[str],
+    sla_statuses: list[str],
+    minimum_confidence: float,
+    search: str,
+    now: datetime,
+) -> list[Any]:
+    """Apply dashboard filters without changing finding or risk data."""
+    items = list(findings)
+    workflow_by_id = {
+        item["finding_id"]: item
+        for item in build_workflow_summary(items, now=now)["items"]
+    }
+    query = search.strip().casefold()
+    filtered: list[Any] = []
+
+    for finding in items:
+        owner = str(finding.evidence.get("owner") or "unassigned")
+        cwe = str(finding.vulnerability.get("cwe") or "uncategorized")
+        cves_value = str(finding.vulnerability.get("cve") or "uncategorized")
+        status = str(finding.vulnerability.get("status") or "discovered")
+        searchable = " ".join([
+            finding.id,
+            finding.asset_id,
+            finding.method,
+            finding.path,
+            str(finding.vulnerability.get("name", "")),
+            str(finding.vulnerability.get("title", "")),
+            owner,
+            cwe,
+            cves_value,
+        ]).casefold()
+        if risk_level(float(finding.score)) not in risk_levels:
+            continue
+        if finding.decision not in decisions:
+            continue
+        if owner not in owners:
+            continue
+        if cwe not in cwes:
+            continue
+        if cves_value not in cves:
+            continue
+        if status not in statuses:
+            continue
+        if workflow_by_id[finding.id]["status"] not in sla_statuses:
+            continue
+        if float(finding.confidence) < minimum_confidence:
+            continue
+        if query and query not in searchable:
+            continue
+        filtered.append(finding)
+
+    return filtered
+
+
+def build_command_center(
+    findings: Iterable[Any],
+    *,
+    now: datetime,
+) -> dict[str, Any]:
+    """Build a deterministic analyst action list from existing CTM evidence."""
+    items = list(findings)
+    workflow = build_workflow_summary(items, now=now)
+    workflow_by_id = {
+        item["finding_id"]: item
+        for item in workflow["items"]
+    }
+    remediation = {
+        item["finding_id"]: item
+        for item in build_remediation_plan(items)
+    }
+    actions: list[dict[str, Any]] = []
+
+    for finding in items:
+        workflow_item = workflow_by_id[finding.id]
+        priority = remediation[finding.id]["priority"]
+        provenance = finding.evidence.get("validation_provenance")
+        verified = has_controlled_verification(provenance)
+        reasons: list[str] = []
+        urgency = 0
+
+        if workflow_item["status"] == "overdue":
+            reasons.append("SLA overdue")
+            urgency = max(urgency, 100)
+        elif workflow_item["status"] == "due-soon":
+            reasons.append("SLA due soon")
+            urgency = max(urgency, 90)
+        if priority in {"P1", "P2"}:
+            reasons.append(f"{priority} remediation")
+            urgency = max(urgency, 80 if priority == "P1" else 70)
+        if not verified:
+            reasons.append("Independent verification pending")
+            urgency = max(urgency, 60)
+        if finding.attack_paths:
+            reasons.append("Candidate attack path")
+            urgency = max(urgency, 50)
+
+        if reasons:
+            actions.append({
+                "finding_id": finding.id,
+                "asset_id": finding.asset_id,
+                "risk": risk_level(float(finding.score)),
+                "score": round(float(finding.score), 1),
+                "priority": priority,
+                "status": workflow_item["status"],
+                "verified": verified,
+                "reasons": reasons,
+                "urgency": urgency,
+            })
+
+    actions.sort(
+        key=lambda item: (
+            -item["urgency"],
+            -item["score"],
+            item["finding_id"],
+        )
+    )
+    return {
+        "summary": {
+            "actions": len(actions),
+            "overdue": workflow["summary"]["overdue"],
+            "due_soon": workflow["summary"]["due_soon"],
+            "unverified": sum(
+                1
+                for finding in items
+                if not has_controlled_verification(
+                    finding.evidence.get("validation_provenance")
+                )
+            ),
+            "candidate_paths": len({
+                path["path_id"]
+                for finding in items
+                for path in finding.attack_paths
+                if path.get("path_id")
+            }),
+        },
+        "actions": actions[:8],
+    }
+
+
+def build_asset_summary(
+    findings: Iterable[Any],
+    *,
+    now: datetime,
+) -> list[dict[str, Any]]:
+    """Aggregate findings into deterministic asset-level dashboard rows."""
+    items = list(findings)
+    workflow_by_id = {
+        item["finding_id"]: item
+        for item in build_workflow_summary(items, now=now)["items"]
+    }
+    grouped: dict[str, list[Any]] = {}
+    for finding in items:
+        grouped.setdefault(finding.asset_id, []).append(finding)
+
+    rows: list[dict[str, Any]] = []
+    for asset_id in sorted(grouped):
+        asset_findings = grouped[asset_id]
+        owners = sorted({
+            str(finding.evidence.get("owner") or "unassigned")
+            for finding in asset_findings
+        })
+        scores = [float(finding.score) for finding in asset_findings]
+        risks = [risk_level(score) for score in scores]
+        verified = sum(
+            1
+            for finding in asset_findings
+            if has_controlled_verification(
+                finding.evidence.get("validation_provenance")
+            )
+        )
+        overdue = sum(
+            1
+            for finding in asset_findings
+            if workflow_by_id[finding.id]["status"] == "overdue"
+        )
+        internet_facing = sum(
+            1
+            for finding in asset_findings
+            if finding.exposure.get("internet_facing") is True
+        )
+        rows.append({
+            "Asset": asset_id,
+            "Owner": ", ".join(owners),
+            "Findings": len(asset_findings),
+            "Highest risk": min(risks, key=lambda value: RISK_ORDER.index(value)),
+            "Average score": round(sum(scores) / len(scores), 1),
+            "Internet-facing": internet_facing,
+            "Verified": verified,
+            "Overdue": overdue,
+        })
+
+    return sorted(
+        rows,
+        key=lambda item: (
+            -item["Average score"],
+            item["Asset"],
+        ),
+    )
+
+
+def update_finding_workflow(
+    finding: Any,
+    *,
+    owner: str,
+    status: str,
+    ticket_url: str,
+    exception_reason: str,
+    exception_approver: str,
+    exception_expires_at: str,
+    approved_at: str,
+) -> None:
+    """Apply validated analyst workflow metadata to a session finding."""
+    allowed_statuses = {
+        "open",
+        "in-progress",
+        "blocked",
+        "resolved",
+        "accepted-risk",
+    }
+    if not isinstance(owner, str) or not owner.strip():
+        raise ValueError("Owner is required.")
+    if status not in allowed_statuses:
+        raise ValueError("Invalid remediation status.")
+    if ticket_url:
+        parsed = urlparse(ticket_url)
+        if parsed.scheme.lower() != "https" or not parsed.netloc:
+            raise ValueError("Ticket URL must use HTTPS.")
+
+    exception_requested = any([
+        exception_reason.strip(),
+        exception_approver.strip(),
+        exception_expires_at.strip(),
+    ])
+    if exception_requested:
+        apply_remediation_exception(
+            finding,
+            reason=exception_reason,
+            approver=exception_approver,
+            expires_at=exception_expires_at,
+            approved_at=approved_at,
+        )
+
+    finding.evidence["owner"] = owner.strip()
+    finding.evidence["remediation_status"] = status
+    finding.evidence["ticket_url"] = ticket_url.strip() or None
 
 
 
@@ -301,15 +560,57 @@ def main() -> None:
 
     findings = list(findings)
     summary = build_dashboard_summary(findings)
+    command_center = build_command_center(
+        findings,
+        now=datetime.now(timezone.utc),
+    )
     remediation = {item["finding_id"]: item for item in build_remediation_plan(findings)}
     all_rows = finding_table_rows(findings)
 
     nav = st.sidebar.radio(
         "Workspace",
-        ("Overview", "Findings explorer", "Attack paths", "Threat mappings", "Reports"),
+        (
+            "Overview",
+            "Findings explorer",
+            "Assets",
+            "Attack paths",
+            "Threat mappings",
+            "Reports",
+        ),
     )
 
     if nav == "Overview":
+        st.subheader("Analyst command center")
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Actions", command_center["summary"]["actions"])
+        c2.metric("SLA overdue", command_center["summary"]["overdue"])
+        c3.metric("Unverified", command_center["summary"]["unverified"])
+        c4.metric("Candidate paths", command_center["summary"]["candidate_paths"])
+
+        if command_center["actions"]:
+            action_rows = [
+                {
+                    "Finding": item["finding_id"],
+                    "Asset": item["asset_id"],
+                    "Risk": item["risk"],
+                    "Score": f'{item["score"]:.1f}',
+                    "Priority": item["priority"],
+                    "SLA": item["status"],
+                    "Verification": "Verified" if item["verified"] else "Pending",
+                    "Why now": " · ".join(item["reasons"]),
+                }
+                for item in command_center["actions"]
+            ]
+            st.dataframe(
+                pd.DataFrame(action_rows),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.success("No urgent analyst actions were identified.")
+
+        st.divider()
+
         # Key metrics row
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Total findings", summary["total"])
@@ -371,23 +672,56 @@ def main() -> None:
 
     elif nav == "Findings explorer":
         st.subheader("Findings explorer")
-        f1, f2, f3 = st.columns(3)
+        f1, f2, f3, f4 = st.columns(4)
         risk_filter = f1.multiselect("Risk level", RISK_ORDER, default=list(RISK_ORDER))
         decision_options = sorted({item.decision for item in findings})
         decision_filter = f2.multiselect("Decision", decision_options, default=decision_options)
-        min_confidence = f3.slider("Minimum confidence", 0.0, 1.0, 0.0, 0.05)
-        search = st.text_input("Search ID, asset, endpoint, or vulnerability")
-        filtered = [
-            item for item in findings
-            if risk_level(float(item.score)) in risk_filter
-            and item.decision in decision_filter
-            and float(item.confidence) >= min_confidence
-            and search.casefold() in " ".join([
-                item.id, item.asset_id, item.method, item.path,
-                str(item.vulnerability.get("name", "")),
-                str(item.vulnerability.get("title", "")),
-            ]).casefold()
+        owner_options = sorted({
+            str(item.evidence.get("owner") or "unassigned")
+            for item in findings
+        })
+        owner_filter = f3.multiselect("Owner", owner_options, default=owner_options)
+        status_options = sorted({
+            str(item.vulnerability.get("status") or "discovered")
+            for item in findings
+        })
+        status_filter = f4.multiselect("Validation status", status_options, default=status_options)
+
+        f5, f6, f7, f8 = st.columns(4)
+        cwe_options = sorted({
+            str(item.vulnerability.get("cwe") or "uncategorized")
+            for item in findings
+        })
+        cwe_filter = f5.multiselect("CWE", cwe_options, default=cwe_options)
+        cve_options = sorted({
+            str(item.vulnerability.get("cve") or "uncategorized")
+            for item in findings
+        })
+        cve_filter = f6.multiselect("CVE", cve_options, default=cve_options)
+        sla_options = [
+            "overdue",
+            "due-soon",
+            "on-track",
+            "exception",
+            "unscheduled",
         ]
+        sla_filter = f7.multiselect("SLA status", sla_options, default=sla_options)
+        min_confidence = f8.slider("Minimum confidence", 0.0, 1.0, 0.0, 0.05)
+
+        search = st.text_input("Search ID, asset, endpoint, or vulnerability")
+        filtered = filter_findings(
+            findings,
+            risk_levels=risk_filter,
+            decisions=decision_filter,
+            owners=owner_filter,
+            cwes=cwe_filter,
+            cves=cve_filter,
+            statuses=status_filter,
+            sla_statuses=sla_filter,
+            minimum_confidence=min_confidence,
+            search=search,
+            now=datetime.now(timezone.utc),
+        )
         filtered_rows = finding_table_rows(filtered)
         st.caption(f"{len(filtered)} of {len(findings)} findings")
         if filtered_rows:
@@ -439,6 +773,105 @@ def main() -> None:
                         st.markdown(_path_markup(path), unsafe_allow_html=True)
                 else:
                     st.caption("No candidate path associated with this finding.")
+            with st.expander("Analyst workflow"), st.form(key=f"workflow-{finding.id}"):
+                owner = st.text_input(
+                    "Owner",
+                    value=str(finding.evidence.get("owner") or ""),
+                )
+                workflow_status = st.selectbox(
+                    "Remediation status",
+                    [
+                        "open",
+                        "in-progress",
+                        "blocked",
+                        "resolved",
+                        "accepted-risk",
+                    ],
+                    index=[
+                        "open",
+                        "in-progress",
+                        "blocked",
+                        "resolved",
+                        "accepted-risk",
+                    ].index(
+                        str(finding.evidence.get("remediation_status") or "open")
+                    ),
+                )
+                ticket_url = st.text_input(
+                    "Ticket URL",
+                    value=str(finding.evidence.get("ticket_url") or ""),
+                )
+                exception_reason = st.text_input(
+                    "Exception reason",
+                    value=str(
+                        finding.evidence.get("remediation_exception", {}).get(
+                            "reason",
+                            "",
+                        )
+                    ),
+                )
+                exception_approver = st.text_input(
+                    "Exception approver",
+                    value=str(
+                        finding.evidence.get("remediation_exception", {}).get(
+                            "approver",
+                            "",
+                        )
+                    ),
+                )
+                exception_expires_at = st.text_input(
+                    "Exception expiry (ISO-8601)",
+                    value=str(
+                        finding.evidence.get("remediation_exception", {}).get(
+                            "expires_at",
+                            "",
+                        )
+                    ),
+                )
+                submitted = st.form_submit_button("Save workflow")
+                if submitted:
+                    try:
+                        update_finding_workflow(
+                            finding,
+                            owner=owner,
+                            status=workflow_status,
+                            ticket_url=ticket_url,
+                            exception_reason=exception_reason,
+                            exception_approver=exception_approver,
+                            exception_expires_at=exception_expires_at,
+                            approved_at=datetime.now(timezone.utc).isoformat(),
+                        )
+                    except ValueError as exc:
+                        st.error(str(exc))
+                    else:
+                        st.success("Workflow metadata saved for this session.")
+
+    elif nav == "Assets":
+        st.subheader("Asset inventory")
+        asset_rows = build_asset_summary(findings, now=datetime.now(timezone.utc))
+        if not asset_rows:
+            st.info("No assets were returned by the CTM engine.")
+        else:
+            selected_asset = st.selectbox(
+                "Inspect asset",
+                [row["Asset"] for row in asset_rows],
+            )
+            selected = next(row for row in asset_rows if row["Asset"] == selected_asset)
+            a1, a2, a3, a4 = st.columns(4)
+            a1.metric("Findings", selected["Findings"])
+            a2.metric("Average risk", f'{selected["Average score"]:.1f}/100')
+            a3.metric("Verified", selected["Verified"])
+            a4.metric("SLA overdue", selected["Overdue"])
+            st.caption(f"Owner: {selected['Owner']}")
+            st.caption(
+                f"Internet-facing findings: {selected['Internet-facing']}"
+            )
+            st.divider()
+            st.dataframe(
+                pd.DataFrame(asset_rows),
+                width="stretch",
+                hide_index=True,
+            )
 
     elif nav == "Attack paths":
         st.subheader("Attack-path visualization")

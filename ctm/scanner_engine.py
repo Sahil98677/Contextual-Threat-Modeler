@@ -43,6 +43,16 @@ def run_scanner_with_diagnostics(
 ) -> tuple[list[Finding], dict[str, Any]]:
     """Run the complete pipeline and return structured ingestion quality data."""
     records, diagnostics = parse_export_with_diagnostics(scanner, export_path)
+    findings = analyze_scanner_records(records, scanner, enrichment)
+    return findings, _ingestion_summary(records, diagnostics)
+
+
+def analyze_scanner_records(
+    records: list[dict[str, Any]],
+    scanner: str,
+    enrichment: PublicEnrichmentProvider | None = None,
+) -> list[Finding]:
+    """Run already-parsed scanner records through the complete CTM engine."""
     normalized = normalize_scanner_records(records, scanner)
 
     assets = {
@@ -83,8 +93,7 @@ def run_scanner_with_diagnostics(
     for finding in results:
         finding.attack_paths = by_finding.get(finding.id, [])
 
-    findings = sorted(results, key=lambda item: item.score, reverse=True)
-    return findings, _ingestion_summary(records, diagnostics)
+    return sorted(results, key=lambda item: item.score, reverse=True)
 
 
 def run_scanner(

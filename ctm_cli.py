@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 
 from ctm import __version__
+from ctm.api import serve_api
 from ctm.engine import run
 from ctm.enrichment import PublicEnrichmentProvider
 from ctm.reporting.console import render_console
@@ -91,6 +92,17 @@ def main() -> int:
             help="SQLite cache for vulnerability enrichment",
         )
         parser.add_argument(
+            "--serve-api",
+            action="store_true",
+            help="Serve the authenticated local REST API",
+        )
+        parser.add_argument("--api-host", default="127.0.0.1")
+        parser.add_argument("--api-port", type=int, default=8765)
+        parser.add_argument(
+            "--api-key",
+            help="Bearer token for the REST API (minimum 16 characters)",
+        )
+        parser.add_argument(
             "--no-color",
             action="store_true",
             help="Disable ANSI color in console output",
@@ -103,6 +115,13 @@ def main() -> int:
             parser.error("--scanner requires --export")
         if args.output and args.format == "console":
             parser.error("--output is only valid with --format json, html, or sarif")
+        if args.serve_api:
+            if args.export or args.input_dir != "mock_inputs":
+                parser.error("--serve-api cannot be combined with an input source")
+            if not args.api_key:
+                parser.error("--serve-api requires --api-key")
+            serve_api(host=args.api_host, port=args.api_port, api_key=args.api_key)
+            return 0
 
         ingestion = None
         if args.export:

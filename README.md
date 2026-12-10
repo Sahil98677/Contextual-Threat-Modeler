@@ -197,6 +197,8 @@ To stop the local server, press `Ctrl+C` in the terminal running Streamlit. The 
 The local dashboard uses a compact security-operations layout with:
 
 - Analyst command center for urgent actions, SLA state, verification, and candidate paths
+- Responsive, labeled risk and decision distributions that remain readable at narrow widths
+- Sticky-header-safe page title and workspace sections
 - Findings Explorer filters for risk, owner, CWE, CVE, validation status, SLA, confidence, and text search
 - Asset inventory with risk concentration, exposure, verification, and overdue work
 - Candidate attack-path views with explicit limitations

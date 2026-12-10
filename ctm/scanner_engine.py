@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from adapters.registry import parse_export
+from adapters.registry import parse_export_with_diagnostics
 
 from .context.asset import build_asset
 from .decision.decision_engine import decide
@@ -15,12 +15,32 @@ from .threat.attack_paths import build_correlated_attack_paths
 from .threat.mapping import apply_threat_mappings
 
 
-def run_scanner(
+def _ingestion_summary(
+    records: list[dict[str, Any]],
+    diagnostics: list[dict[str, Any]],
+) -> dict[str, Any]:
+    warning_counts: dict[str, int] = {}
+    for diagnostic in diagnostics:
+        code = str(diagnostic.get("code", "unknown"))
+        warning_counts[code] = warning_counts.get(code, 0) + 1
+    dropped = warning_counts.get("duplicate_finding", 0)
+    analyzed = len(records)
+    return {
+        "records_parsed": analyzed + dropped,
+        "records_analyzed": analyzed,
+        "records_dropped": dropped,
+        "warning_count": len(diagnostics),
+        "warning_codes": dict(sorted(warning_counts.items())),
+        "warnings": diagnostics,
+    }
+
+
+def run_scanner_with_diagnostics(
     scanner: str,
     export_path: str | Path,
-) -> list[Finding]:
-    """Parse one scanner export and run it through the complete CTM engine."""
-    records = parse_export(scanner, export_path)
+) -> tuple[list[Finding], dict[str, Any]]:
+    """Run the complete pipeline and return structured ingestion quality data."""
+    records, diagnostics = parse_export_with_diagnostics(scanner, export_path)
     normalized = normalize_scanner_records(records, scanner)
 
     assets = {
@@ -53,7 +73,17 @@ def run_scanner(
     for finding in results:
         finding.attack_paths = by_finding.get(finding.id, [])
 
-    return sorted(results, key=lambda item: item.score, reverse=True)
+    findings = sorted(results, key=lambda item: item.score, reverse=True)
+    return findings, _ingestion_summary(records, diagnostics)
+
+
+def run_scanner(
+    scanner: str,
+    export_path: str | Path,
+) -> list[Finding]:
+    """Parse one scanner export and run it through the complete CTM engine."""
+    findings, _ = run_scanner_with_diagnostics(scanner, export_path)
+    return findings
 
 
 def run_scanner_dicts(

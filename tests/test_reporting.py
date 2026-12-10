@@ -28,6 +28,27 @@ def test_json_report_contains_summary_and_findings(sample_results):
     assert payload["remediation_plan"] == build_remediation_plan(sample_results)
 
 
+def test_json_report_contains_optional_ingestion_summary(sample_results):
+    ingestion = {
+        "records_parsed": 2,
+        "records_analyzed": 1,
+        "records_dropped": 1,
+        "warning_count": 1,
+        "warning_codes": {"duplicate_finding": 1},
+        "warnings": [{
+            "code": "duplicate_finding",
+            "severity": "warning",
+            "message": "A duplicate finding was omitted.",
+            "context": {"plugin_id": "900"},
+        }],
+    }
+
+    payload = json.loads(render_json(sample_results, ingestion=ingestion))
+
+    assert payload["ingestion"] == ingestion
+    validate(instance=payload, schema=CTM_REPORT_SCHEMA)
+
+
 def test_json_report_schema_rejects_missing_remediation_plan(sample_results):
     payload = json.loads(render_json(sample_results))
     del payload["remediation_plan"]

@@ -110,6 +110,39 @@ CTM_REPORT_SCHEMA = {
             },
         },
         "trend": {"type": "object"},
+        "ingestion": {
+            "type": "object",
+            "required": [
+                "records_parsed",
+                "records_analyzed",
+                "records_dropped",
+                "warning_count",
+                "warning_codes",
+                "warnings",
+            ],
+            "properties": {
+                "records_parsed": {"type": "integer", "minimum": 0},
+                "records_analyzed": {"type": "integer", "minimum": 0},
+                "records_dropped": {"type": "integer", "minimum": 0},
+                "warning_count": {"type": "integer", "minimum": 0},
+                "warning_codes": {"type": "object"},
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["code", "severity", "message", "context"],
+                        "properties": {
+                            "code": {"type": "string"},
+                            "severity": {"const": "warning"},
+                            "message": {"type": "string"},
+                            "context": {"type": "object"},
+                        },
+                        "additionalProperties": False,
+                    },
+                },
+            },
+            "additionalProperties": False,
+        },
     },
     "additionalProperties": False,
 }

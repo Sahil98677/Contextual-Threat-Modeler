@@ -48,6 +48,8 @@ def test_scanner_export_cli_emits_risk_analyzed_json(tmp_path, monkeypatch, caps
         "INVESTIGATE",
         "MONITOR",
     }
+    assert report["ingestion"]["records_parsed"] == 1
+    assert report["ingestion"]["records_analyzed"] == 1
 
 
 def test_sarif_report_can_be_written_to_file(tmp_path, monkeypatch):
@@ -70,3 +72,19 @@ def test_sarif_report_can_be_written_to_file(tmp_path, monkeypatch):
     report = json.loads(output_path.read_text(encoding="utf-8"))
     assert report["version"] == "2.1.0"
     assert report["runs"][0]["results"]
+
+def test_version_flag_exits_successfully(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["ctm", "--version"])
+    try:
+        main()
+    except SystemExit as exc:
+        assert exc.code == 0
+    else:
+        raise AssertionError("--version did not exit")
+
+
+def test_missing_input_dir_returns_clean_error(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["ctm", "--input-dir", "definitely-missing"])
+    assert main() == 1
+    captured = capsys.readouterr()
+    assert "ctm: error:" in captured.err

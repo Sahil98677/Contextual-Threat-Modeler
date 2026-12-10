@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,15 @@ class ScannerAdapter(ABC):
             "message": message,
             "context": context,
         })
+
+    def diagnostic_summary(self) -> dict[str, Any]:
+        """Return a compact, deterministic summary of ingestion warnings."""
+        counts = Counter(item["code"] for item in self.diagnostics)
+        return {
+            "warning_count": len(self.diagnostics),
+            "warning_codes": dict(sorted(counts.items())),
+            "warnings": list(self.diagnostics),
+        }
 
     @abstractmethod
     def parse(self, path: str | Path) -> list[dict[str, Any]]:

@@ -43,7 +43,7 @@ def parse_export_with_diagnostics(
     """Parse an export and return structured non-fatal ingestion warnings."""
     adapter = get_adapter(name)
     records = adapter.parse(path)
-    return records, adapter.diagnostics
+    return records, adapter.diagnostic_summary()["warnings"]
 
 
 def list_adapters() -> list[str]:

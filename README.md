@@ -20,8 +20,8 @@ CTM does not replace vulnerability scanners. It consumes their results, adds bus
 Run the dashboard locally with the included synthetic examples—no scanner or hosted service required. Scanner exports are analyzed on your machine.
 
 <p align="center">
-  <img src="docs/images/dashboard-overview.png" alt="CTM dashboard overview showing finding totals, risk distribution, decisions, and candidate paths" width="49%">
-  <img src="docs/images/dashboard-attack-paths.png" alt="CTM candidate path with its heuristic priority score, unordered same-asset findings, evidence, and limitations" width="49%">
+  <img src="docs/images/dashboard-overview.png" alt="CTM security operations dashboard with analyst actions, risk metrics, and priority findings" width="49%">
+  <img src="docs/images/dashboard-attack-paths.png" alt="CTM highest-priority findings and candidate attack-path visualization" width="49%">
 </p>
 
 > **Analyst note:** Path-priority scores are 0–100 heuristics, not probabilities. Same-asset findings are shown as an unordered set, not a confirmed attack sequence.

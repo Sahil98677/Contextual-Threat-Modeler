@@ -191,3 +191,75 @@ def test_same_asset_internal_only_findings_have_no_path():
     )
     asset = Asset(id="A", name="Internal", criticality=3)
     assert build_correlated_attack_paths([finding], {"A": asset}) == []
+
+
+def test_explicit_asset_reachability_creates_candidate_path():
+    findings = [
+        Finding(
+            id="F1",
+            asset_id="A",
+            method="GET",
+            path="/public",
+            endpoint_type="api",
+            exposure={"internet_facing": True},
+            score=80,
+        ),
+        Finding(
+            id="F2",
+            asset_id="B",
+            method="GET",
+            path="/admin",
+            endpoint_type="admin",
+            exposure={"internet_facing": False},
+            vulnerability={"title": "Admin weakness", "impact": "high"},
+            score=70,
+        ),
+    ]
+    assets = {
+        "A": Asset(id="A", name="Gateway", reachable_asset_ids=["B"]),
+        "B": Asset(id="B", name="Admin service"),
+    }
+
+    path = build_correlated_attack_paths(findings, assets)[0]
+
+    assert path.relationship == "explicit asset reachability"
+    assert path.finding_ids == ["F1", "F2"]
+    assert path.confirmed is False
+    assert path.evidence["source_asset_id"] == "A"
+    assert path.evidence["target_asset_id"] == "B"
+    assert path.path_score == 90.0
+
+
+def test_explicit_shared_identity_creates_candidate_path():
+    findings = [
+        Finding(
+            id="F1",
+            asset_id="A",
+            method="GET",
+            path="/public",
+            endpoint_type="api",
+            exposure={"internet_facing": True},
+            score=80,
+        ),
+        Finding(
+            id="F2",
+            asset_id="B",
+            method="GET",
+            path="/internal",
+            endpoint_type="api",
+            exposure={"internet_facing": False},
+            vulnerability={"title": "Internal issue"},
+            score=60,
+        ),
+    ]
+    assets = {
+        "A": Asset(id="A", name="Gateway", identity_ids=["service-account-1"]),
+        "B": Asset(id="B", name="Worker", identity_ids=["service-account-1"]),
+    }
+
+    path = build_correlated_attack_paths(findings, assets)[0]
+
+    assert path.relationship == "explicit shared identity"
+    assert path.evidence["identity_id"] == "service-account-1"
+    assert path.confirmed is False
+    assert path.path_score == 85.0

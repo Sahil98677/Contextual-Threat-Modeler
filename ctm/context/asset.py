@@ -34,6 +34,16 @@ def build_asset(raw: dict) -> Asset:
         tags = []
     tags = [tag.strip() for tag in tags if isinstance(tag, str) and tag.strip()]
 
+    def string_list(key: str) -> list[str]:
+        value = raw.get(key, [])
+        if not isinstance(value, (list, tuple)):
+            return []
+        return [
+            item.strip()
+            for item in value
+            if isinstance(item, str) and item.strip()
+        ]
+
     return Asset(
         id=_text(raw.get("id"), ""),
         name=_text(raw.get("name"), ""),
@@ -48,4 +58,9 @@ def build_asset(raw: dict) -> Asset:
             for alias in raw.get("aliases", [])
             if isinstance(alias, str) and alias.strip()
         ],
+        networks=string_list("networks"),
+        trust_zones=string_list("trust_zones"),
+        identity_ids=string_list("identity_ids"),
+        reachable_asset_ids=string_list("reachable_asset_ids"),
+        parent_asset_id=_text(raw.get("parent_asset_id"), ""),
     )

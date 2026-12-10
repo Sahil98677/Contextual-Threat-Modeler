@@ -72,6 +72,16 @@ def _tags(value: Any) -> list[str]:
     ]
 
 
+def _string_list(value: Any) -> list[str]:
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [
+        item.strip()
+        for item in value
+        if isinstance(item, str) and item.strip()
+    ]
+
+
 def _text(value: Any, default: str) -> str:
     """Accept non-empty strings from untrusted scanner input only."""
     if not isinstance(value, str):
@@ -306,6 +316,26 @@ def normalize_scanner_records(
             for record in group_records
             for alias in _asset_aliases(record)
         })
+        networks = sorted({
+            item
+            for record in group_records
+            for item in _string_list(record.get("networks"))
+        })
+        trust_zones = sorted({
+            item
+            for record in group_records
+            for item in _string_list(record.get("trust_zones"))
+        })
+        identity_ids = sorted({
+            item
+            for record in group_records
+            for item in _string_list(record.get("identity_ids"))
+        })
+        reachable_asset_ids = sorted({
+            item
+            for record in group_records
+            for item in _string_list(record.get("reachable_asset_ids"))
+        })
         representative = group_records[0]
         assets[asset_id] = {
             "id": asset_id,
@@ -319,6 +349,11 @@ def normalize_scanner_records(
             "owner": _text(representative.get("owner"), ""),
             "tags": _tags(representative.get("tags", [])),
             "aliases": aliases,
+            "networks": networks,
+            "trust_zones": trust_zones,
+            "identity_ids": identity_ids,
+            "reachable_asset_ids": reachable_asset_ids,
+            "parent_asset_id": _text(representative.get("parent_asset_id"), ""),
         }
         for record in group_records:
             asset_ids_by_record[record_indexes[id(record)] - 1] = asset_id

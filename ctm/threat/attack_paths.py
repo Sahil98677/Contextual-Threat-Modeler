@@ -168,4 +168,134 @@ def build_correlated_attack_paths(findings, assets) -> list[AttackPath]:
                 "Network reachability, trust boundaries, and control bypasses are not modeled.",
             ],
         ))
+    grouped_by_asset = {
+        asset_id: sorted(
+            (item for item in findings if item.asset_id == asset_id),
+            key=lambda item: item.id,
+        )
+        for asset_id in sorted(assets)
+    }
+    for source_id in sorted(assets):
+        source_asset = assets[source_id]
+        external = [
+            item
+            for item in grouped_by_asset.get(source_id, [])
+            if item.exposure.get("internet_facing") is True
+        ]
+        if not external:
+            continue
+
+        for target_id in sorted(set(source_asset.reachable_asset_ids)):
+            target_asset = assets.get(target_id)
+            target_findings = grouped_by_asset.get(target_id, [])
+            if target_asset is None or not target_findings:
+                continue
+            entry = min(external, key=lambda item: item.id)
+            target = min(target_findings, key=lambda item: item.id)
+            path_id = f"PATH-{len(paths) + 1:03d}"
+            weakness = (
+                target.vulnerability.get("name")
+                or target.vulnerability.get("title")
+                or target.vulnerability.get("cwe")
+                or "target finding"
+            )
+            paths.append(AttackPath(
+                source=source_asset.name,
+                entry=f"{entry.method} {entry.path}",
+                weakness=weakness,
+                target=target_asset.name,
+                impact=str(target.vulnerability.get("impact", "unknown")),
+                path_score=round(
+                    min(100.0, max(entry.score, target.score) + 10.0),
+                    1,
+                ),
+                path_id=path_id,
+                nodes=[
+                    "Internet-facing exposure",
+                    f"{entry.method} {entry.path}",
+                    source_asset.name,
+                    "Explicit asset reachability",
+                    target_asset.name,
+                    weakness,
+                ],
+                finding_ids=[entry.id, target.id],
+                relationship="explicit asset reachability",
+                evidence={
+                    "source_asset_id": source_id,
+                    "target_asset_id": target_id,
+                    "source_finding_id": entry.id,
+                    "target_finding_id": target.id,
+                    "correlation_basis": "explicit reachable_asset_ids relationship",
+                    "path_score_basis": {
+                        "maximum_finding_score": max(entry.score, target.score),
+                        "reachability_increment": 10.0,
+                    },
+                },
+                limitations=[
+                    "Candidate path only; reachability does not prove exploitability.",
+                    "No control bypass, authentication result, or successful access is established.",
+                ],
+            ))
+
+    identity_owners: dict[str, list[str]] = {}
+    for asset_id, asset in sorted(assets.items()):
+        for identity_id in asset.identity_ids:
+            identity_owners.setdefault(identity_id, []).append(asset_id)
+    for identity_id in sorted(identity_owners):
+        owner_ids = sorted(set(identity_owners[identity_id]))
+        if len(owner_ids) < 2:
+            continue
+        for source_id in owner_ids:
+            external = [
+                item
+                for item in grouped_by_asset.get(source_id, [])
+                if item.exposure.get("internet_facing") is True
+            ]
+            if not external:
+                continue
+            entry = min(external, key=lambda item: item.id)
+            for target_id in owner_ids:
+                if target_id == source_id:
+                    continue
+                target_findings = grouped_by_asset.get(target_id, [])
+                if not target_findings:
+                    continue
+                target = min(target_findings, key=lambda item: item.id)
+                path_id = f"PATH-{len(paths) + 1:03d}"
+                paths.append(AttackPath(
+                    source=assets[source_id].name,
+                    entry=f"{entry.method} {entry.path}",
+                    weakness=target.vulnerability.get("title", "shared identity"),
+                    target=assets[target_id].name,
+                    impact=str(target.vulnerability.get("impact", "unknown")),
+                    path_score=round(
+                        min(100.0, max(entry.score, target.score) + 5.0),
+                        1,
+                    ),
+                    path_id=path_id,
+                    nodes=[
+                        "Internet-facing exposure",
+                        f"{entry.method} {entry.path}",
+                        assets[source_id].name,
+                        f"Explicit shared identity: {identity_id}",
+                        assets[target_id].name,
+                    ],
+                    finding_ids=[entry.id, target.id],
+                    relationship="explicit shared identity",
+                    evidence={
+                        "source_asset_id": source_id,
+                        "target_asset_id": target_id,
+                        "identity_id": identity_id,
+                        "correlation_basis": "explicit shared identity_ids relationship",
+                        "path_score_basis": {
+                            "maximum_finding_score": max(entry.score, target.score),
+                            "identity_increment": 5.0,
+                        },
+                    },
+                    limitations=[
+                        "Candidate path only; shared identity does not prove usable credentials.",
+                        "No privilege, authentication, or lateral-movement result is established.",
+                    ],
+                ))
+
     return sorted(paths, key=lambda path: path.path_score, reverse=True)

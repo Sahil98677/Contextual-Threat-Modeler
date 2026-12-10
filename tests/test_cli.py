@@ -9,6 +9,16 @@ def test_history_dir_creates_snapshot(tmp_path, monkeypatch):
     assert list(tmp_path.glob("*.json"))
 
 
+def test_console_output_accepts_color_option(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        "sys.argv",
+        ["ctm", "--history-dir", str(tmp_path), "--no-color"],
+    )
+
+    assert main() == 0
+    assert "CTM SECURITY DECISION ENGINE" in capsys.readouterr().out
+
+
 def test_scanner_export_cli_emits_risk_analyzed_json(tmp_path, monkeypatch, capsys):
     export_path = tmp_path / "finding.json"
     export_path.write_text(

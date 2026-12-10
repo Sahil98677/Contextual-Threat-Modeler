@@ -1,21 +1,34 @@
+from .. import __version__
 from ..decision.decision_engine import risk_level
 from .remediation import build_remediation_plan
 
+RISK_COLORS = {
+    "CRITICAL": "\033[91m",
+    "HIGH": "\033[93m",
+    "MEDIUM": "\033[94m",
+    "LOW": "\033[96m",
+}
+RESET = "\033[0m"
 
-def render_console(results, trend=None) -> str:
+
+def render_console(results, trend=None, color: bool = False) -> str:
     results = list(results)
     remediation = {
         item["finding_id"]: item for item in build_remediation_plan(results)
     }
     paths = []
     seen = set()
-    lines = ["", "=" * 78, "              CTM SECURITY DECISION ENGINE v1.0", "=" * 78]
+    lines = ["", "=" * 78, f"              CTM SECURITY DECISION ENGINE v{__version__}", "=" * 78]
     for i, finding in enumerate(results, start=1):
         for path in finding.attack_paths:
             if path.get("path_id") not in seen:
                 seen.add(path.get("path_id")); paths.append(path)
+        level = risk_level(finding.score)
+        level_text = (
+            f"{RISK_COLORS.get(level, '')}{level}{RESET}" if color else level
+        )
         lines.extend([
-            f"\n[{i:02d}] {risk_level(finding.score)} | {finding.score:.1f}/100 | {finding.decision}",
+            f"\n[{i:02d}] {level_text} | {finding.score:.1f}/100 | {finding.decision}",
             f"  {finding.method} {finding.path} [{finding.endpoint_type}]",
             f"  Likelihood: {finding.likelihood:.2f}/10 | Impact: {finding.impact:.2f}/10 | Confidence: {finding.confidence:.0%}",
             f"  Threats: {', '.join(finding.threats) or 'None'}",
@@ -27,7 +40,13 @@ def render_console(results, trend=None) -> str:
     if paths:
         lines.extend(["", "ATTACK PATHS", "-" * 78])
         for path in paths:
-            lines.append(f"  {path['path_id']} | {risk_level(path['path_score'])} | {path['path_score']:.1f}/100")
+            path_level = risk_level(path["path_score"])
+            path_level_text = (
+                f"{RISK_COLORS.get(path_level, '')}{path_level}{RESET}"
+                if color
+                else path_level
+            )
+            lines.append(f"  {path['path_id']} | {path_level_text} | {path['path_score']:.1f}/100")
             lines.append(f"    Classification: {path['classification']} (confirmed: {path['confirmed']})")
             lines.append("    Candidate summary: " + " | ".join(path["nodes"]))
             lines.append(f"    Correlation: {path['relationship']}")

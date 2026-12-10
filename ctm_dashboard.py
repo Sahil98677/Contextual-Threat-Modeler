@@ -527,7 +527,7 @@ def _theme_css() -> str:
     }
     .ctm-distribution-row {
         display: grid;
-        grid-template-columns: minmax(95px, 150px) minmax(120px, 1fr) 42px;
+        grid-template-columns: minmax(120px, 170px) minmax(90px, 1fr) 42px;
         align-items: center;
         gap: 12px;
     }
@@ -535,9 +535,8 @@ def _theme_css() -> str:
         color: var(--ctm-text);
         font-size: .82rem;
         font-weight: 680;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
     }
     .ctm-distribution-track {
         height: 9px;
@@ -677,6 +676,11 @@ def _theme_css() -> str:
     @media (max-width: 900px) {
         .ctm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .ctm-title-row { align-items: flex-start; flex-direction: column; }
+        .ctm-distribution-row {
+            grid-template-columns: minmax(105px, 135px) minmax(70px, 1fr) 34px;
+            gap: 8px;
+        }
+        .ctm-distribution-label { font-size: .76rem; }
     }
     """
 

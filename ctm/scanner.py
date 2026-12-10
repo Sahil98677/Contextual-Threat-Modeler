@@ -134,6 +134,55 @@ def _target(record: dict[str, Any]) -> str:
     ).strip()
 
 
+def _asset_aliases(record: dict[str, Any]) -> set[str]:
+    aliases: set[str] = set()
+    for key in (
+        "host",
+        "target",
+        "ip",
+        "fqdn",
+        "host_fqdn",
+        "asset",
+        "asset_id",
+        "mac",
+        "mac_address",
+    ):
+        value = record.get(key)
+        if isinstance(value, str) and value.strip():
+            aliases.add(value.strip().lower())
+    return aliases
+
+
+def _asset_groups(records: list[dict[str, Any]]) -> list[set[int]]:
+    """Return connected record groups sharing an explicit asset alias."""
+    parents = list(range(len(records)))
+
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        left_root = find(left)
+        right_root = find(right)
+        if left_root != right_root:
+            parents[right_root] = left_root
+
+    alias_owner: dict[str, int] = {}
+    for index, record in enumerate(records):
+        for alias in _asset_aliases(record):
+            if alias in alias_owner:
+                union(index, alias_owner[alias])
+            else:
+                alias_owner[alias] = index
+
+    groups: dict[int, set[int]] = {}
+    for index in range(len(records)):
+        groups.setdefault(find(index), set()).add(index)
+    return list(groups.values())
+
+
 def _safe_asset_id(source: str, target: str) -> str:
     """Create deterministic, filesystem/JSON friendly asset identifiers."""
     source_part = re.sub(r"[^A-Za-z0-9_-]+", "-", source.strip().upper()).strip("-")
@@ -224,38 +273,60 @@ def normalize_scanner_records(
     findings: list[dict[str, Any]] = []
     source_name = source.strip().lower() or "unknown"
 
-    targets_by_asset_id: dict[str, set[str]] = {}
-    for record in records:
-        if isinstance(record, dict):
-            target = _target(record)
-            base_id = _safe_asset_id(source_name, target)
-            targets_by_asset_id.setdefault(base_id, set()).add(target)
+    valid_records = [
+        record
+        for record in records
+        if isinstance(record, dict)
+    ]
+    record_indexes = {
+        id(record): index
+        for index, record in enumerate(records, start=1)
+        if isinstance(record, dict)
+    }
+    asset_ids_by_record: dict[int, str] = {}
+    for group in _asset_groups(valid_records):
+        group_records = [valid_records[index] for index in group]
+        targets = sorted({_target(record) for record in group_records})
+        explicit_ids = sorted({
+            record["asset_id"].strip()
+            for record in group_records
+            if isinstance(record.get("asset_id"), str)
+            and record["asset_id"].strip()
+        })
+        canonical_target = targets[0]
+        if len(explicit_ids) == 1:
+            asset_id = explicit_ids[0]
+        else:
+            asset_id = _safe_asset_id(source_name, canonical_target)
+        if asset_id in assets:
+            suffix = hashlib.sha256(canonical_target.encode("utf-8")).hexdigest()[:8]
+            asset_id = f"{asset_id}-{suffix}"
+        aliases = sorted({
+            alias
+            for record in group_records
+            for alias in _asset_aliases(record)
+        })
+        representative = group_records[0]
+        assets[asset_id] = {
+            "id": asset_id,
+            "name": canonical_target,
+            "asset_type": "scanner_target",
+            "criticality": _criticality(representative.get("criticality", 3)),
+            "data_classification": _data_classification(
+                representative.get("data_classification", "internal")
+            ),
+            "production": _as_bool(representative.get("production", True), True),
+            "owner": _text(representative.get("owner"), ""),
+            "tags": _tags(representative.get("tags", [])),
+            "aliases": aliases,
+        }
+        for record in group_records:
+            asset_ids_by_record[record_indexes[id(record)] - 1] = asset_id
 
     for index, record in enumerate(records, start=1):
         if not isinstance(record, dict):
             continue
-
-        target = _target(record)
-        asset_id = _safe_asset_id(source_name, target)
-        if len(targets_by_asset_id[asset_id]) > 1:
-            suffix = hashlib.sha256(target.encode("utf-8")).hexdigest()[:8]
-            asset_id = f"{asset_id}-{suffix}"
-
-        assets.setdefault(
-            asset_id,
-            {
-                "id": asset_id,
-                "name": target,
-                "asset_type": "scanner_target",
-                "criticality": _criticality(record.get("criticality", 3)),
-                "data_classification": _data_classification(
-                    record.get("data_classification", "internal")
-                ),
-                "production": _as_bool(record.get("production", True), True),
-                "owner": _text(record.get("owner"), ""),
-                "tags": _tags(record.get("tags", [])),
-            },
-        )
+        asset_id = asset_ids_by_record[record_indexes[id(record)] - 1]
 
         findings.append(
             {

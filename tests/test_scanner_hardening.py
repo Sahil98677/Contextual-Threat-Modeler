@@ -226,6 +226,56 @@ def test_asset_ids_are_deterministic_and_safe():
     assert "&" not in asset_id
 
 
+def test_scanner_records_merge_by_shared_asset_aliases():
+    data = normalize_scanner_records(
+        [
+            {
+                "host": "10.0.0.10",
+                "host_fqdn": "api.example.test",
+                "severity": "high",
+            },
+            {
+                "host": "api.example.test",
+                "ip": "10.0.0.10",
+                "severity": "medium",
+            },
+        ],
+        "nessus",
+    )
+
+    assert len(data["assets"]) == 1
+    assert len(data["findings"]) == 2
+    assert data["findings"][0]["asset_id"] == data["findings"][1]["asset_id"]
+    asset = next(iter(data["assets"].values()))
+    assert asset["aliases"] == ["10.0.0.10", "api.example.test"]
+
+
+def test_scanner_records_with_distinct_aliases_remain_distinct():
+    data = normalize_scanner_records(
+        [
+            {"host": "10.0.0.10", "severity": "high"},
+            {"host": "10.0.0.11", "severity": "high"},
+        ],
+        "nessus",
+    )
+
+    assert len(data["assets"]) == 2
+    assert len({finding["asset_id"] for finding in data["findings"]}) == 2
+
+
+def test_explicit_asset_id_is_preserved_when_aliases_match():
+    data = normalize_scanner_records(
+        [
+            {"host": "10.0.0.10", "asset_id": "asset-api", "severity": "high"},
+            {"host": "api.example.test", "asset_id": "asset-api", "severity": "medium"},
+        ],
+        "generic-json",
+    )
+
+    assert list(data["assets"]) == ["asset-api"]
+    assert {finding["asset_id"] for finding in data["findings"]} == {"asset-api"}
+
+
 def test_distinct_targets_with_colliding_sanitized_ids_stay_separate():
     data = normalize_scanner_records(
         [{"host": "api.example.test/a"}, {"host": "api.example.test?a"}],

@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 from ctm import __version__
@@ -12,6 +13,7 @@ from ctm.reporting.console import render_console
 from ctm.reporting.html_report import render_html
 from ctm.reporting.json_report import render_json
 from ctm.reporting.sarif_report import render_sarif
+from ctm.reporting.workflows import build_workflow_summary
 from ctm.scanner_engine import run_scanner_with_diagnostics
 from ctm.trends import build_trend
 
@@ -141,6 +143,11 @@ def main() -> int:
         if args.history_dir:
             _, trend, _ = build_trend(results, args.history_dir)
 
+        workflows = build_workflow_summary(
+            results,
+            now=datetime.now(timezone.utc),
+        )
+
         if args.format == "console":
             use_color = (
                 not args.no_color
@@ -151,7 +158,12 @@ def main() -> int:
             return 0
 
         content = (
-            render_json(results, trend=trend, ingestion=ingestion)
+            render_json(
+                results,
+                trend=trend,
+                ingestion=ingestion,
+                workflows=workflows,
+            )
             if args.format == "json"
             else (
                 render_html(results, trend=trend)

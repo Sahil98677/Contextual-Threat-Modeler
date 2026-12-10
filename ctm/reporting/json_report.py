@@ -7,7 +7,7 @@ from .remediation import build_remediation_plan
 from .schemas import CTM_REPORT_SCHEMA
 
 
-def render_json(results, trend=None, ingestion=None) -> str:
+def render_json(results, trend=None, ingestion=None, workflows=None) -> str:
     results = list(results)
     payload = {
         "report": {
@@ -23,5 +23,7 @@ def render_json(results, trend=None, ingestion=None) -> str:
         payload["trend"] = trend
     if ingestion is not None:
         payload["ingestion"] = ingestion
+    if workflows is not None:
+        payload["workflows"] = workflows
     validate(instance=payload, schema=CTM_REPORT_SCHEMA)
     return json.dumps(payload, indent=2, sort_keys=True)

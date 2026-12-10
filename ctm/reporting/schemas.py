@@ -143,6 +143,48 @@ CTM_REPORT_SCHEMA = {
             },
             "additionalProperties": False,
         },
+        "workflows": {
+            "type": "object",
+            "required": ["summary", "groups", "items"],
+            "properties": {
+                "summary": {"type": "object"},
+                "groups": {"type": "object"},
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": [
+                            "finding_id",
+                            "priority",
+                            "owner",
+                            "asset_id",
+                            "cwe",
+                            "due_at",
+                            "status",
+                        ],
+                        "properties": {
+                            "finding_id": {"type": "string"},
+                            "priority": {"enum": ["P1", "P2", "P3", "P4"]},
+                            "owner": {"type": "string"},
+                            "asset_id": {"type": "string"},
+                            "cwe": {"type": "string"},
+                            "due_at": {"type": ["string", "null"]},
+                            "status": {
+                                "enum": [
+                                    "exception",
+                                    "overdue",
+                                    "due-soon",
+                                    "on-track",
+                                    "unscheduled",
+                                ]
+                            },
+                        },
+                        "additionalProperties": True,
+                    },
+                },
+            },
+            "additionalProperties": False,
+        },
     },
     "additionalProperties": False,
 }

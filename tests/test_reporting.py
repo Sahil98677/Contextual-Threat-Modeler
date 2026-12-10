@@ -49,6 +49,26 @@ def test_json_report_contains_optional_ingestion_summary(sample_results):
     validate(instance=payload, schema=CTM_REPORT_SCHEMA)
 
 
+def test_json_report_contains_optional_workflow_summary(sample_results):
+    workflows = {
+        "summary": {
+            "total": 1,
+            "overdue": 0,
+            "due_soon": 0,
+            "on_track": 1,
+            "exception": 0,
+            "unscheduled": 0,
+        },
+        "groups": {"owners": {}, "assets": {}, "cwes": {}},
+        "items": [],
+    }
+
+    payload = json.loads(render_json(sample_results, workflows=workflows))
+
+    assert payload["workflows"] == workflows
+    validate(instance=payload, schema=CTM_REPORT_SCHEMA)
+
+
 def test_json_report_schema_rejects_missing_remediation_plan(sample_results):
     payload = json.loads(render_json(sample_results))
     del payload["remediation_plan"]

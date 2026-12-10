@@ -340,41 +340,208 @@ def update_finding_workflow(
 
 
 def _theme_css() -> str:
-    """Return theme-agnostic dashboard CSS that adapts to Streamlit's theme.
-
-    Colors are derived from ``currentColor`` with ``color-mix`` so the custom
-    components stay legible in both the light and dark Streamlit themes without
-    needing to know which theme is active.
-    """
+    """Return the CTM security operations visual system."""
     return """
     :root {
-        color-scheme: light dark;
-        --ctm-bg: color-mix(in srgb, currentColor 4%, transparent);
-        --ctm-surface: color-mix(in srgb, currentColor 6%, transparent);
-        --ctm-surface-2: color-mix(in srgb, currentColor 10%, transparent);
-        --ctm-border: color-mix(in srgb, currentColor 22%, transparent);
-        --ctm-muted: color-mix(in srgb, currentColor 72%, transparent);
-        --ctm-accent: color-mix(in srgb, currentColor 72%, #0d9488);
-        --ctm-warning: color-mix(in srgb, currentColor 72%, #b45309);
-        --ctm-warning-soft: color-mix(in srgb, currentColor 12%, transparent);
+        --ctm-bg: #081018;
+        --ctm-panel: #0d1722;
+        --ctm-panel-2: #111e2b;
+        --ctm-border: #233445;
+        --ctm-border-strong: #345064;
+        --ctm-text: #e6edf3;
+        --ctm-muted: #8fa5b8;
+        --ctm-cyan: #45d9ff;
+        --ctm-cyan-soft: rgba(69, 217, 255, .10);
+        --ctm-amber: #ffbd55;
+        --ctm-red: #ff6b6b;
+        --ctm-green: #69d5a4;
+        --ctm-shadow: 0 18px 50px rgba(0, 0, 0, .28);
     }
     .stApp {
-        background: var(--ctm-bg) !important;
+        background:
+            radial-gradient(circle at 86% 0%, rgba(69, 217, 255, .08), transparent 28%),
+            linear-gradient(180deg, #081018 0%, #071019 52%, #050b11 100%) !important;
+        color: var(--ctm-text);
+        font-family: Inter, Aptos, "Segoe UI", sans-serif;
+    }
+    [data-testid="stHeader"] {
+        background: rgba(8, 16, 24, .78) !important;
+        border-bottom: 1px solid rgba(52, 80, 100, .45);
+        backdrop-filter: blur(18px);
+    }
+    [data-testid="stSidebar"] {
+        background: rgba(7, 14, 21, .94) !important;
+        border-right: 1px solid var(--ctm-border);
+    }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stSidebar"] label {
+        color: #b8c8d6;
+    }
+    [data-testid="stSidebar"] h2 {
+        color: var(--ctm-text);
+        letter-spacing: -.02em;
+    }
+    [data-testid="stSidebar"] [role="radiogroup"] {
+        gap: 4px;
+    }
+    [data-testid="stSidebar"] [role="radio"] {
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 7px 9px;
+        transition: border-color .18s ease, background .18s ease;
+    }
+    [data-testid="stSidebar"] [role="radio"]:has(input:checked) {
+        background: var(--ctm-cyan-soft);
+        border-color: rgba(69, 217, 255, .34);
+    }
+    .block-container {
+        max-width: 1480px;
+        padding-top: 2.2rem;
+        padding-bottom: 3.5rem;
+    }
+    h1, h2, h3 {
+        color: var(--ctm-text);
+        letter-spacing: -.035em;
+    }
+    h1 {
+        font-size: clamp(2.15rem, 4vw, 3.6rem);
+        line-height: 1;
+        margin-bottom: .35rem;
+    }
+    h3 {
+        font-size: 1rem;
+        text-transform: uppercase;
+        letter-spacing: .11em;
+    }
+    .ctm-eyebrow {
+        color: var(--ctm-cyan);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .72rem;
+        font-weight: 800;
+        letter-spacing: .16em;
+        text-transform: uppercase;
+    }
+    .ctm-title-row {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        border-bottom: 1px solid var(--ctm-border);
+        padding-bottom: 20px;
+        margin-bottom: 24px;
+    }
+    .ctm-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--ctm-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .72rem;
+        white-space: nowrap;
+    }
+    .ctm-status::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--ctm-green);
+        box-shadow: 0 0 14px var(--ctm-green);
+    }
+    .ctm-subtitle, .muted {
+        color: var(--ctm-muted);
+    }
+    .ctm-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin: 10px 0 22px;
+    }
+    .ctm-kpi {
+        position: relative;
+        overflow: hidden;
+        min-height: 112px;
+        padding: 18px;
+        background: linear-gradient(145deg, var(--ctm-panel-2), var(--ctm-panel));
+        border: 1px solid var(--ctm-border);
+        border-radius: 14px;
+        box-shadow: var(--ctm-shadow);
+    }
+    .ctm-kpi::after {
+        content: "";
+        position: absolute;
+        inset: auto -25px -44px auto;
+        width: 100px;
+        height: 100px;
+        border: 1px solid rgba(69, 217, 255, .16);
+        border-radius: 50%;
+    }
+    .ctm-kpi-label {
+        color: var(--ctm-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .68rem;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
+    .ctm-kpi-value {
+        display: block;
+        color: var(--ctm-text);
+        font-size: clamp(1.7rem, 3vw, 2.45rem);
+        font-weight: 760;
+        line-height: 1.1;
+        margin-top: 12px;
+    }
+    .ctm-kpi-accent .ctm-kpi-value { color: var(--ctm-cyan); }
+    .ctm-kpi-alert .ctm-kpi-value { color: var(--ctm-amber); }
+    .ctm-panel {
+        background: linear-gradient(145deg, rgba(17, 30, 43, .96), rgba(13, 23, 34, .96));
+        border: 1px solid var(--ctm-border);
+        border-radius: 14px;
+        padding: 18px;
+        box-shadow: var(--ctm-shadow);
+    }
+    .ctm-section-label {
+        color: var(--ctm-cyan);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .14em;
+        text-transform: uppercase;
+    }
+    .ctm-view-header {
+        border-left: 2px solid var(--ctm-cyan);
+        padding: 2px 0 2px 16px;
+        margin: 4px 0 26px;
+    }
+    .ctm-view-header h2 {
+        font-size: clamp(1.65rem, 3vw, 2.35rem);
+        margin: 7px 0 4px;
+    }
+    .ctm-view-header p {
+        max-width: 760px;
+        margin: 0;
     }
     [data-testid="stMetric"] {
-        background: var(--ctm-surface);
+        background: linear-gradient(145deg, var(--ctm-panel-2), var(--ctm-panel));
         border: 1px solid var(--ctm-border);
-        border-radius: 12px;
-        padding: 12px;
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: var(--ctm-shadow);
     }
-    .ctm-subtitle, .muted { color: var(--ctm-muted); }
+    [data-testid="stMetricLabel"], [data-testid="stMetricDelta"] {
+        color: var(--ctm-muted);
+    }
+    [data-testid="stMetricValue"] {
+        color: var(--ctm-text);
+        font-weight: 750;
+    }
     .path-card {
-        background: var(--ctm-surface);
+        background: var(--ctm-panel);
         border: 1px solid var(--ctm-border);
-        border-radius: 12px;
+        border-radius: 14px;
         padding: 16px;
         margin: 12px 0;
         color: inherit;
+        box-shadow: var(--ctm-shadow);
     }
     .path-top { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:14px; }
     .path-score { color: var(--ctm-accent); font-weight:700; }
@@ -387,7 +554,7 @@ def _theme_css() -> str:
     }
     .path-nodes { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
     .path-node {
-        background: var(--ctm-surface-2);
+        background: var(--ctm-panel-2);
         border:1px solid var(--ctm-border);
         color: inherit;
         padding:9px 12px;
@@ -397,7 +564,7 @@ def _theme_css() -> str:
     .path-card pre {
         white-space:pre-wrap;
         overflow-wrap:anywhere;
-        background: var(--ctm-surface-2);
+        background: var(--ctm-panel-2);
         color: inherit;
         padding:12px;
         border-radius:8px;
@@ -407,7 +574,7 @@ def _theme_css() -> str:
         border: 1px solid var(--ctm-border);
         border-radius: 10px;
         overflow:hidden;
-    }}
+    }
     .risk-pill {
         display:inline-flex;
         align-items:center;
@@ -418,12 +585,12 @@ def _theme_css() -> str:
         font-weight:700;
         border:1px solid var(--ctm-border);
         color: inherit;
-        background: var(--ctm-surface-2);
-    }}
-    .risk-pill.risk-critical { border-color: var(--ctm-accent); background: var(--ctm-accent-soft); color: var(--ctm-accent); }
-    .risk-pill.risk-high { border-color: var(--ctm-accent); background: var(--ctm-accent-soft); color: var(--ctm-accent); }
-    .risk-pill.risk-medium { border-color: var(--ctm-border); background: var(--ctm-surface-2); color: var(--ctm-text); }
-    .risk-pill.risk-low { border-color: var(--ctm-border); background: var(--ctm-surface-2); color: var(--ctm-text); }
+        background: var(--ctm-panel-2);
+    }
+    .risk-pill.risk-critical { border-color: var(--ctm-red); color: var(--ctm-red); background: rgba(255,107,107,.10); }
+    .risk-pill.risk-high { border-color: var(--ctm-amber); color: var(--ctm-amber); background: rgba(255,189,85,.10); }
+    .risk-pill.risk-medium { border-color: var(--ctm-cyan); color: var(--ctm-cyan); background: var(--ctm-cyan-soft); }
+    .risk-pill.risk-low { border-color: var(--ctm-green); color: var(--ctm-green); background: rgba(105,213,164,.10); }
     .decision-pill {
         display:inline-flex;
         align-items:center;
@@ -434,8 +601,39 @@ def _theme_css() -> str:
         font-weight:700;
         border:1px solid var(--ctm-border);
         color: inherit;
-        background: var(--ctm-surface-2);
-    }}
+        background: var(--ctm-panel-2);
+    }
+    div[data-testid="stDataFrame"], div[data-testid="stDataEditor"] {
+        border: 1px solid var(--ctm-border);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: var(--ctm-shadow);
+    }
+    div[data-testid="stForm"], div[data-testid="stExpander"] {
+        background: var(--ctm-panel);
+        border: 1px solid var(--ctm-border);
+        border-radius: 14px;
+    }
+    .stButton > button, .stDownloadButton > button {
+        border: 1px solid var(--ctm-border-strong);
+        border-radius: 8px;
+        background: var(--ctm-panel-2);
+        color: var(--ctm-text);
+        font-weight: 650;
+    }
+    .stButton > button[kind="primary"] {
+        background: var(--ctm-cyan);
+        border-color: var(--ctm-cyan);
+        color: #041018;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        border-color: var(--ctm-cyan);
+        color: var(--ctm-cyan);
+    }
+    @media (max-width: 900px) {
+        .ctm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ctm-title-row { align-items: flex-start; flex-direction: column; }
+    }
     """
 
 def _path_markup(path: dict[str, Any]) -> str:
@@ -538,6 +736,27 @@ def _decision_pill(decision: str) -> str:
     return f'<span class="decision-pill">{decision}</span>'
 
 
+def _kpi_grid(items: list[tuple[str, str, str]]) -> str:
+    cards = "".join(
+        f'<div class="ctm-kpi {tone}">'
+        f'<span class="ctm-kpi-label">{html.escape(label)}</span>'
+        f'<strong class="ctm-kpi-value">{html.escape(value)}</strong>'
+        "</div>"
+        for label, value, tone in items
+    )
+    return f'<div class="ctm-kpi-grid">{cards}</div>'
+
+
+def _view_header(eyebrow: str, title: str, description: str) -> str:
+    return (
+        '<div class="ctm-view-header">'
+        f'<div class="ctm-section-label">{html.escape(eyebrow)}</div>'
+        f'<h2>{html.escape(title)}</h2>'
+        f'<p class="muted">{html.escape(description)}</p>'
+        '</div>'
+    )
+
+
 def main() -> None:
     import pandas as pd
     import streamlit as st
@@ -545,13 +764,17 @@ def main() -> None:
     st.set_page_config(page_title="CTM Security Workbench", page_icon="\U0001f6e1\ufe0f", layout="wide")
     st.markdown(f"<style>{_theme_css()}</style>", unsafe_allow_html=True)
 
-    st.sidebar.markdown("## \U0001F6E1\uFE0F CTM")
-    st.sidebar.caption("Contextual Threat Modeler - Local workbench")
+    st.sidebar.markdown("## CTM // OPS")
+    st.sidebar.caption("Contextual Threat Modeler")
     findings, source_label = _load_findings(st)
 
-    st.title("Security Workbench")
     st.markdown(
-        f'<p class="ctm-subtitle">Local analysis - <code>{html.escape(source_label)}</code></p>',
+        '<div class="ctm-title-row">'
+        '<div><div class="ctm-eyebrow">Threat intelligence / contextual risk</div>'
+        '<h1>Security Operations</h1>'
+        f'<p class="ctm-subtitle">Local analysis · <code>{html.escape(source_label)}</code></p>'
+        '</div><div class="ctm-status">Engine ready · local-only processing</div>'
+        '</div>',
         unsafe_allow_html=True,
     )
     if findings is None:
@@ -580,12 +803,16 @@ def main() -> None:
     )
 
     if nav == "Overview":
-        st.subheader("Analyst command center")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Actions", command_center["summary"]["actions"])
-        c2.metric("SLA overdue", command_center["summary"]["overdue"])
-        c3.metric("Unverified", command_center["summary"]["unverified"])
-        c4.metric("Candidate paths", command_center["summary"]["candidate_paths"])
+        st.markdown('<div class="ctm-section-label">Analyst command center</div>', unsafe_allow_html=True)
+        st.markdown(
+            _kpi_grid([
+                ("Actions", str(command_center["summary"]["actions"]), "ctm-kpi-accent"),
+                ("SLA overdue", str(command_center["summary"]["overdue"]), "ctm-kpi-alert"),
+                ("Unverified", str(command_center["summary"]["unverified"]), ""),
+                ("Candidate paths", str(command_center["summary"]["candidate_paths"]), ""),
+            ]),
+            unsafe_allow_html=True,
+        )
 
         if command_center["actions"]:
             action_rows = [
@@ -611,12 +838,16 @@ def main() -> None:
 
         st.divider()
 
-        # Key metrics row
-        m1, m2, m3, m4 = st.columns(4)
-        m1.metric("Total findings", summary["total"])
-        m2.metric("Critical / High", summary["critical_high"])
-        m3.metric("Average risk score", f'{summary["average_score"]:.1f}/100')
-        m4.metric("Candidate paths", len(summary["attack_paths"]))
+        st.markdown('<div class="ctm-section-label">Exposure snapshot</div>', unsafe_allow_html=True)
+        st.markdown(
+            _kpi_grid([
+                ("Total findings", str(summary["total"]), ""),
+                ("Critical / high", str(summary["critical_high"]), "ctm-kpi-alert"),
+                ("Average risk", f'{summary["average_score"]:.1f}/100', "ctm-kpi-accent"),
+                ("Candidate paths", str(len(summary["attack_paths"])), ""),
+            ]),
+            unsafe_allow_html=True,
+        )
 
         st.divider()
 
@@ -671,7 +902,14 @@ def main() -> None:
             st.caption("No candidate attack paths were returned by the engine.")
 
     elif nav == "Findings explorer":
-        st.subheader("Findings explorer")
+        st.markdown(
+            _view_header(
+                "Evidence queue",
+                "Findings Explorer",
+                "Filter the analyst queue by risk, ownership, validation, and remediation state.",
+            ),
+            unsafe_allow_html=True,
+        )
         f1, f2, f3, f4 = st.columns(4)
         risk_filter = f1.multiselect("Risk level", RISK_ORDER, default=list(RISK_ORDER))
         decision_options = sorted({item.decision for item in findings})
@@ -847,7 +1085,14 @@ def main() -> None:
                         st.success("Workflow metadata saved for this session.")
 
     elif nav == "Assets":
-        st.subheader("Asset inventory")
+        st.markdown(
+            _view_header(
+                "Asset posture",
+                "Asset Inventory",
+                "Review risk concentration, exposure, verification, and overdue work by asset.",
+            ),
+            unsafe_allow_html=True,
+        )
         asset_rows = build_asset_summary(findings, now=datetime.now(timezone.utc))
         if not asset_rows:
             st.info("No assets were returned by the CTM engine.")
@@ -874,7 +1119,14 @@ def main() -> None:
             )
 
     elif nav == "Attack paths":
-        st.subheader("Attack-path visualization")
+        st.markdown(
+            _view_header(
+                "Candidate graph",
+                "Attack Paths",
+                "Inspect evidence-backed correlations without treating them as confirmed attack chains.",
+            ),
+            unsafe_allow_html=True,
+        )
         paths = summary["attack_paths"]
         st.caption(
             "Path-priority score uses a 0-100 heuristic, not a probability of a "
@@ -890,7 +1142,14 @@ def main() -> None:
             st.caption("Finding IDs: " + (", ".join(path.get("finding_ids", [])) or "Not specified"))
 
     elif nav == "Threat mappings":
-        st.subheader("Threat mappings")
+        st.markdown(
+            _view_header(
+                "Evidence mappings",
+                "Threat Mappings",
+                "Trace STRIDE and MITRE ATT&CK candidates back to finding evidence.",
+            ),
+            unsafe_allow_html=True,
+        )
         mapping_rows = [
             {
                 "ID": item.id,
@@ -906,8 +1165,14 @@ def main() -> None:
         st.caption("Mappings are those produced by CTM. Review source evidence and limitations before treating them as confirmed.")
 
     else:
-        st.subheader("Reports")
-        st.write("Download reports rendered by CTM's existing reporting modules.")
+        st.markdown(
+            _view_header(
+                "Evidence export",
+                "Reports",
+                "Download validated CTM reports for analysts, leadership, and security tooling.",
+            ),
+            unsafe_allow_html=True,
+        )
         formats = (
             ("JSON report", "application/json", render_json(findings), "ctm-report.json"),
             ("HTML report", "text/html", render_html(findings), "ctm-report.html"),

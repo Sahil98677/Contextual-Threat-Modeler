@@ -192,6 +192,21 @@ The dashboard offers downloads using CTM's existing JSON, HTML, and SARIF report
 
 To stop the local server, press `Ctrl+C` in the terminal running Streamlit. The dashboard is optional; the `ctm` CLI and its reporting commands work without installing the dashboard extra.
 
+### Dashboard workspace
+
+The local dashboard uses a compact security-operations layout with:
+
+- Analyst command center for urgent actions, SLA state, verification, and candidate paths
+- Findings Explorer filters for risk, owner, CWE, CVE, validation status, SLA, confidence, and text search
+- Asset inventory with risk concentration, exposure, verification, and overdue work
+- Candidate attack-path views with explicit limitations
+- Session-local workflow controls for ownership, remediation status, ticket links, and exceptions
+- JSON, HTML, and SARIF report downloads
+
+Workflow edits remain in the active browser session and do not replace the
+server-side verification or audit trail. The dashboard processes uploaded
+scanner exports locally and does not send them to a hosted service.
+
 ### 7. Generate reports
 
 **Print JSON to the terminal**

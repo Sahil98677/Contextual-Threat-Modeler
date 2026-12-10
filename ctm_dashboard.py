@@ -369,6 +369,10 @@ def _theme_css() -> str:
         border-bottom: 1px solid rgba(52, 80, 100, .45);
         backdrop-filter: blur(18px);
     }
+    [data-testid="stAppViewContainer"] .main,
+    [data-testid="stMain"] {
+        padding-top: 3.25rem !important;
+    }
     [data-testid="stSidebar"] {
         background: rgba(7, 14, 21, .94) !important;
         border-right: 1px solid var(--ctm-border);
@@ -396,7 +400,7 @@ def _theme_css() -> str:
     }
     .block-container {
         max-width: 1480px;
-        padding-top: 2.2rem;
+        padding-top: 4.25rem !important;
         padding-bottom: 3.5rem;
     }
     h1, h2, h3 {
@@ -426,9 +430,12 @@ def _theme_css() -> str:
         align-items: flex-end;
         justify-content: space-between;
         gap: 24px;
+        min-height: 150px;
         border-bottom: 1px solid var(--ctm-border);
         padding-bottom: 20px;
         margin-bottom: 24px;
+        position: relative;
+        z-index: 1;
     }
     .ctm-status {
         display: inline-flex;
@@ -675,7 +682,13 @@ def _theme_css() -> str:
     }
     @media (max-width: 900px) {
         .ctm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .ctm-title-row { align-items: flex-start; flex-direction: column; }
+        .ctm-title-row {
+            align-items: flex-start;
+            flex-direction: column;
+            min-height: 0;
+            padding-top: 12px;
+        }
+        h1 { font-size: clamp(1.85rem, 10vw, 2.65rem); }
         .ctm-distribution-row {
             grid-template-columns: minmax(105px, 135px) minmax(70px, 1fr) 34px;
             gap: 8px;

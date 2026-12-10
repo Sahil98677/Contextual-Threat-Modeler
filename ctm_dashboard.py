@@ -385,6 +385,14 @@ def _theme_css() -> str:
         color: var(--ctm-text);
         letter-spacing: -.02em;
     }
+    [data-testid="stSidebar"] .ctm-sidebar-label {
+        color: var(--ctm-cyan);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .68rem;
+        font-weight: 800;
+        letter-spacing: .12em;
+        text-transform: uppercase;
+    }
     [data-testid="stSidebar"] [role="radiogroup"] {
         gap: 4px;
     }
@@ -676,9 +684,20 @@ def _theme_css() -> str:
         border-color: var(--ctm-cyan);
         color: #041018;
     }
+    .stButton > button[kind="primary"] p,
+    .stButton > button[kind="primary"] span,
+    .stButton > button[kind="primary"] div {
+        color: #041018 !important;
+        font-weight: 760;
+    }
     .stButton > button:hover, .stDownloadButton > button:hover {
         border-color: var(--ctm-cyan);
         color: var(--ctm-cyan);
+    }
+    .stButton > button[kind="primary"]:hover {
+        background: #75e5ff;
+        border-color: #75e5ff;
+        color: #041018;
     }
     @media (max-width: 900px) {
         .ctm-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -849,7 +868,11 @@ def main() -> None:
     st.set_page_config(page_title="CTM Security Workbench", page_icon="\U0001f6e1\ufe0f", layout="wide")
     st.markdown(f"<style>{_theme_css()}</style>", unsafe_allow_html=True)
 
-    st.sidebar.markdown("## CTM // OPS")
+    st.sidebar.markdown("## CTM")
+    st.sidebar.markdown(
+        '<div class="ctm-sidebar-label">Security operations console</div>',
+        unsafe_allow_html=True,
+    )
     st.sidebar.caption("Contextual Threat Modeler")
     findings, source_label = _load_findings(st)
 

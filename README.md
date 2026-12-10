@@ -262,10 +262,42 @@ Supported adapters:
 
 Each adapter's records are normalized into CTM findings and assets, then sent
 through the same contextual scoring, threat mapping, decision, and reporting
-pipeline. Synthetic end-to-end fixtures cover all seven adapter names; test
-representative exports from your scanner version before operational use.
+pipeline. Synthetic end-to-end fixtures cover all seven adapter names, and
+versioned compatibility fixtures under
+`mock_inputs/scanner_samples/compatibility/` cover namespace and field-shape
+variations. Test representative exports from your scanner version before
+operational use.
 
-### 9. Compare risk over time
+Optional CVE enrichment uses cached EPSS, CISA KEV, and NVD metadata:
+
+```bash
+ctm --scanner nessus --export path/to/scan.nessus --enrich \
+  --enrichment-cache .ctm-enrichment.sqlite --format json
+```
+
+Enrichment is opt-in and preserves per-source status and timestamps. Network
+failures are reported in the result rather than silently discarded.
+
+### 9. Serve the authenticated local API
+
+The REST API accepts scanner-neutral records and binds to loopback by default:
+
+```bash
+ctm --serve-api --api-host 127.0.0.1 --api-port 8765 \
+  --api-key "replace-with-a-random-secret-of-at-least-16-characters"
+```
+
+Send authenticated requests to `POST /v1/analyze`; `GET /health` is public.
+The API does not execute scanners or accept file paths.
+
+### 10. Configure workflow integrations
+
+The `ctm.integrations` module provides signed webhook delivery and adapters for
+Jira, ServiceNow, Splunk HTTP Event Collector, and GitHub code-scanning SARIF.
+All remote endpoints require HTTPS. Credentials are supplied by the caller and
+are never written to findings or reports.
+
+### 11. Compare risk over time
 
 ```bash
 ctm --history-dir .ctm-history
@@ -273,7 +305,7 @@ ctm --history-dir .ctm-history
 
 The first run creates a baseline. Later runs compare new results with earlier snapshots. Reuse the same history directory across assessments to compare them.
 
-### 10. Run the test suite
+### 12. Run the test suite
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -380,7 +412,15 @@ CTM is intended for internal security modeling, research, and assessment priorit
 - Scanner adapter framework
 - Generic JSON, Nmap, Nuclei, Trivy, Qualys XML, Qualys CSV, and Nessus adapters
 - Scanner normalization and validation
+- Structured ingestion diagnostics and quality summaries
+- Stable asset merging by host, IP, FQDN, MAC, and explicit identifiers
+- Opt-in cached EPSS, CISA KEV, and NVD enrichment
+- Structured, hash-chained verification evidence
 - End-to-end scanner testing
+- Versioned synthetic scanner compatibility fixtures
+- Authenticated local REST API
+- Signed webhooks and Jira, ServiceNow, Splunk, and GitHub integrations
+- Remediation grouping, SLA tracking, and time-bounded exceptions
 - Analyst-oriented CLI
 - Prioritized remediation guidance
 - Schema-validated JSON and SARIF 2.1.0, plus self-contained HTML reporting

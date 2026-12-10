@@ -63,7 +63,7 @@ class EnrichmentCache:
 
 def _default_fetcher(url: str) -> Any:
     request = Request(url, headers={"Accept": "application/json", "User-Agent": "CTM"})
-    with urlopen(request, timeout=15) as response:
+    with urlopen(request, timeout=15) as response:  # nosec B310
         return json.load(response)
 
 

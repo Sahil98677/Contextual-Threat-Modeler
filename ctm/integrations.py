@@ -20,6 +20,7 @@ def _request_json(
     headers: dict[str, str],
     payload: dict[str, Any],
 ) -> dict[str, Any]:
+    _require_https(url)
     body = json.dumps(payload).encode("utf-8")
     request = Request(
         url,
@@ -27,7 +28,7 @@ def _request_json(
         headers={"Accept": "application/json", **headers},
         method=method,
     )
-    with urlopen(request, timeout=15) as response:
+    with urlopen(request, timeout=15) as response:  # nosec B310
         result = json.load(response)
     if not isinstance(result, dict):
         raise TypeError("integration response must be a JSON object")

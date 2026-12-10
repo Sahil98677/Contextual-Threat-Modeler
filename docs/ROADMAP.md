@@ -26,6 +26,12 @@ production readiness.
 | M10 | Attack-path analysis | Implemented conservatively: explicit internet-exposure evidence and shared asset IDs produce deterministic, unordered candidate correlations with score basis and limitations. Results are never marked confirmed; network reachability, exploit chains, and control bypass are not inferred. See `docs/PHASE_5_ATTACK_PATH_CORRELATION.md`. |
 | M11 | Actionable decisions and reporting | Implemented: deterministic P1–P4 remediation plans, CWE-specific conditional guidance, concise rationale, validated JSON report payloads, SARIF 2.1.0 output, and analyst-facing console/HTML recommendations. Priorities do not alter risk scores or imply exploitability. See `docs/PHASE_4_REPORTING_CLI.md`. |
 | M12 | Release hardening and adoption | Implemented: README, architecture, and threat-model guidance match shipped behavior and limitations; sample data is synthetic; CI tests Python 3.10–3.12, builds source/wheel distributions, installs the wheel in a clean environment, smoke-tests CLI/SARIF output, and validates the generated SARIF with Microsoft's independent SARIF Multitool. This is release preparation, not a production-readiness or external scanner-compatibility certification. |
+| M13 | Ingestion quality and asset identity | Implemented: structured diagnostics, quality summaries, deterministic alias merging, and versioned synthetic compatibility fixtures. |
+| M14 | Vulnerability enrichment | Implemented: opt-in cached EPSS, CISA KEV, and NVD metadata with source status and timestamps. |
+| M15 | Verification evidence | Implemented: structured evidence metadata in the existing authenticated, append-only hash-chained verification trail. |
+| M16 | Topology-aware candidate paths | Implemented: explicit reachability and shared-identity relationships remain non-confirmed candidates with limitations. |
+| M17 | Deployment integrations | Implemented: authenticated local API, signed webhooks, Jira, ServiceNow, Splunk HEC, and GitHub code-scanning SARIF adapters. |
+| M18 | Remediation workflows | Implemented: owner/asset/CWE grouping, SLA status, and validated time-bounded exceptions. |
 
 ## Recommended implementation order
 

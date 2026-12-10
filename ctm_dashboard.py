@@ -520,6 +520,50 @@ def _theme_css() -> str:
         max-width: 760px;
         margin: 0;
     }
+    .ctm-distribution {
+        display: grid;
+        gap: 13px;
+        padding: 4px 2px 8px;
+    }
+    .ctm-distribution-row {
+        display: grid;
+        grid-template-columns: minmax(95px, 150px) minmax(120px, 1fr) 42px;
+        align-items: center;
+        gap: 12px;
+    }
+    .ctm-distribution-label {
+        color: var(--ctm-text);
+        font-size: .82rem;
+        font-weight: 680;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .ctm-distribution-track {
+        height: 9px;
+        overflow: hidden;
+        background: rgba(143, 165, 184, .12);
+        border: 1px solid rgba(143, 165, 184, .10);
+        border-radius: 999px;
+    }
+    .ctm-distribution-fill {
+        height: 100%;
+        min-width: 0;
+        border-radius: inherit;
+        background: linear-gradient(90deg, var(--ctm-cyan), #9be8ff);
+        box-shadow: 0 0 16px rgba(69, 217, 255, .30);
+    }
+    .ctm-distribution-count {
+        color: var(--ctm-muted);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: .78rem;
+        text-align: right;
+    }
+    .ctm-distribution-empty {
+        color: var(--ctm-muted);
+        font-size: .82rem;
+        padding: 10px 0;
+    }
     [data-testid="stMetric"] {
         background: linear-gradient(145deg, var(--ctm-panel-2), var(--ctm-panel));
         border: 1px solid var(--ctm-border);
@@ -757,6 +801,30 @@ def _view_header(eyebrow: str, title: str, description: str) -> str:
     )
 
 
+def _distribution_markup(
+    items: list[tuple[str, int]],
+    *,
+    empty_message: str,
+) -> str:
+    total = sum(count for _, count in items)
+    if total == 0:
+        return f'<p class="ctm-distribution-empty">{html.escape(empty_message)}</p>'
+
+    rows = []
+    for label, count in items:
+        percentage = count / total * 100
+        rows.append(
+            '<div class="ctm-distribution-row">'
+            f'<span class="ctm-distribution-label">{html.escape(label)}</span>'
+            '<span class="ctm-distribution-track">'
+            f'<span class="ctm-distribution-fill" style="width:{percentage:.2f}%"></span>'
+            '</span>'
+            f'<span class="ctm-distribution-count">{count}</span>'
+            '</div>'
+        )
+    return '<div class="ctm-distribution">' + "".join(rows) + "</div>"
+
+
 def main() -> None:
     import pandas as pd
     import streamlit as st
@@ -854,16 +922,30 @@ def main() -> None:
         col_left, col_right = st.columns([1, 1])
         with col_left:
             st.subheader("Risk distribution")
-            chart_data = pd.DataFrame(
-                {"Findings": [summary["risk_levels"][level] for level in RISK_ORDER]},
-                index=RISK_ORDER,
+            st.markdown(
+                _distribution_markup(
+                    [
+                        (level.title(), summary["risk_levels"][level])
+                        for level in RISK_ORDER
+                    ],
+                    empty_message="No risk distribution is available.",
+                ),
+                unsafe_allow_html=True,
             )
-            st.bar_chart(chart_data, color="#0f766e")
         with col_right:
             st.subheader("Security decisions")
             decisions = summary["decisions"]
             if decisions:
-                st.bar_chart(pd.DataFrame({"Findings": decisions}), color="#0f766e")
+                st.markdown(
+                    _distribution_markup(
+                        [
+                            (label.replace("_", " ").title(), count)
+                            for label, count in sorted(decisions.items())
+                        ],
+                        empty_message="No decisions to display for the current dataset.",
+                    ),
+                    unsafe_allow_html=True,
+                )
             else:
                 st.caption("No decisions to display for the current dataset.")
 

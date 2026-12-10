@@ -11,6 +11,7 @@ from ctm.reporting.json_report import render_json
 from ctm.reporting.sarif_report import render_sarif
 from ctm.scanner_validation import summarize_findings
 from ctm_dashboard import (
+    _distribution_markup,
     _path_markup,
     build_asset_summary,
     build_command_center,
@@ -92,6 +93,25 @@ def test_empty_results_are_supported() -> None:
     assert summary["average_score"] == 0.0
     assert summary["attack_paths"] == []
     assert finding_table_rows([]) == []
+
+
+def test_distribution_markup_uses_labeled_relative_bars() -> None:
+    markup = _distribution_markup(
+        [("Critical", 2), ("Low", 1)],
+        empty_message="No data",
+    )
+
+    assert "ctm-distribution-row" in markup
+    assert "Critical" in markup
+    assert "width:66.67%" in markup
+    assert "width:33.33%" in markup
+
+
+def test_distribution_markup_handles_empty_data() -> None:
+    markup = _distribution_markup([], empty_message="No data")
+
+    assert "No data" in markup
+    assert "ctm-distribution-empty" in markup
 
 
 def test_command_center_prioritizes_overdue_unverified_findings() -> None:

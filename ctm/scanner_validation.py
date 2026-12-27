@@ -4,6 +4,8 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
+from .decision.decision_engine import risk_level
+
 
 def summarize_findings(findings: list[Any]) -> dict[str, Any]:
     """Build a compact validation/reporting summary from CTM findings."""
@@ -28,10 +30,4 @@ def summarize_findings(findings: list[Any]) -> dict[str, Any]:
 
 
 def _risk_level(score: float) -> str:
-    if score >= 85:
-        return "CRITICAL"
-    if score >= 70:
-        return "HIGH"
-    if score >= 45:
-        return "MEDIUM"
-    return "LOW"
+    return risk_level(score)

@@ -7,14 +7,18 @@ from typing import Any
 
 from defusedxml import ElementTree as ET
 
-from .base import ScannerAdapter
+from .base import ScannerAdapter, ensure_adapter_path
+
+
+def _local_name(element: ET.Element) -> str:
+    return element.tag.rsplit("}", 1)[-1]
 
 
 def _child_text(element: ET.Element, *names: str) -> str:
     for name in names:
-        child = element.find(f".//{name}")
-        if child is not None and child.text:
-            return child.text.strip()
+        for child in element.iter():
+            if _local_name(child) == name and child.text:
+                return child.text.strip()
     return ""
 
 
@@ -24,6 +28,39 @@ def _attr_or_child(element: ET.Element, *names: str) -> str:
         if value not in (None, ""):
             return value
     return _child_text(element, *names)
+
+
+def _host_for_vulnerability(
+    vuln: ET.Element,
+    parents: dict[ET.Element, ET.Element],
+) -> str:
+    """Find a host on the vulnerability or one of its enclosing asset elements."""
+    host = _attr_or_child(vuln, "host", "IP", "ip", "asset", "asset_id")
+    if host:
+        return host
+
+    current = parents.get(vuln)
+    while current is not None:
+        tag = current.tag.rsplit("}", 1)[-1].lower()
+        if tag in {"host", "ip", "asset"}:
+            # Qualys exports commonly store the host address as the text of an
+            # enclosing <IP> element rather than as a child of <VULN>.
+            value = (current.text or "").strip()
+            if value:
+                return value
+            value = _attr_or_child(
+                current,
+                "host",
+                "IP",
+                "ip",
+                "asset",
+                "asset_id",
+                "name",
+            )
+            if value:
+                return value
+        current = parents.get(current)
+    return ""
 
 
 def _float(value: str | None) -> float | None:
@@ -37,14 +74,22 @@ class QualysXMLAdapter(ScannerAdapter):
     name = "qualys-xml"
 
     def parse(self, path: str | Path) -> list[dict[str, Any]]:
-        root = ET.parse(Path(path)).getroot()
+        file_path = ensure_adapter_path(path)
+        root = ET.parse(file_path).getroot()
+        if root is None:
+            return []
         records = []
-        elements = root.findall(".//VULN") or root.findall(".//Vulnerability")
+        elements = [
+            element
+            for element in root.iter()
+            if _local_name(element) in {"VULN", "Vulnerability"}
+        ]
+        parents = {child: parent for parent in root.iter() for child in parent}
 
         for vuln in elements:
             records.append({
                 "source": "qualys",
-                "host": _attr_or_child(vuln, "host", "IP", "ip", "asset", "asset_id"),
+                "host": _host_for_vulnerability(vuln, parents),
                 "qid": _attr_or_child(vuln, "number", "qid", "QID", "id"),
                 "title": _attr_or_child(vuln, "title", "TITLE", "name"),
                 "severity": _attr_or_child(vuln, "severity", "SEVERITY"),
@@ -61,9 +106,17 @@ class QualysCSVAdapter(ScannerAdapter):
     name = "qualys-csv"
 
     def parse(self, path: str | Path) -> list[dict[str, Any]]:
+        file_path = ensure_adapter_path(path)
         records = []
-        with Path(path).open("r", encoding="utf-8-sig", newline="") as handle:
-            for row in csv.DictReader(handle):
+        with file_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if reader.fieldnames is None:
+                return []
+            for row_number, row in enumerate(reader, start=2):
+                if row is None:
+                    continue
+                if not isinstance(row, dict):
+                    raise TypeError(f"Qualys CSV row {row_number} is malformed")
                 lowered = {str(k).strip().lower(): v for k, v in row.items()}
                 records.append({
                     "source": "qualys",

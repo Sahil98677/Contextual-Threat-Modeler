@@ -2,6 +2,7 @@ import html
 
 from ..decision.decision_engine import risk_level
 from ..scanner_validation import summarize_findings
+from .remediation import build_remediation_plan
 
 
 def _list(value, empty="None"):
@@ -33,22 +34,65 @@ def _attack_paths(results):
                 <strong>{html.escape(path["path_id"])}</strong>
                 <span class="score">{html.escape(risk_level(path["path_score"]))} · {path["path_score"]:.1f}/100</span>
               </div>
-              <div class="path-flow">{nodes}</div>
+              <p><strong>Classification:</strong> {html.escape(path["classification"])} (confirmed: {str(path["confirmed"]).lower()})</p>
+              <div class="path-summary">{nodes}</div>
               <p><strong>Entry:</strong> {html.escape(path["entry"])}</p>
               <p><strong>Target:</strong> {html.escape(path["target"])}</p>
               <p><strong>Correlation:</strong> {html.escape(path["relationship"])}</p>
+              <ul>{"".join(f"<li>{html.escape(item)}</li>" for item in path["limitations"])}</ul>
             </section>
             """
         )
     return '<section class="panel"><h2>Attack paths</h2>' + "".join(cards) + "</section>"
 
 
-def render_html(results) -> str:
+def _trend_section(trend):
+    if trend is None:
+        return ""
+
+    status = html.escape(str(trend.get("status", "UNKNOWN")))
+    message = html.escape(str(trend.get("message", "")))
+    details = []
+    if trend.get("available"):
+        delta = float(trend.get("average_score_delta", 0.0))
+        details.append(f"<p>Average risk change: {delta:+.1f}</p>")
+        previous = html.escape(str(trend.get("previous_timestamp", "")))
+        current = html.escape(str(trend.get("current_timestamp", "")))
+        details.append(f"<p>Compared {previous} with {current}.</p>")
+        assets = trend.get("assets", [])
+        if assets:
+            items = "".join(
+                "<li><strong>"
+                + html.escape(str(item.get("asset_id", "")))
+                + "</strong><span>"
+                + html.escape(str(item.get("status", "UNKNOWN")))
+                + (" (n/a)" if item.get("delta") is None else f" ({float(item['delta']):+.1f})")
+                + "</span></li>"
+                for item in assets
+            )
+            details.append(f"<ul>{items}</ul>")
+    elif message:
+        details.append(f"<p>{message}</p>")
+
+    return (
+        '<section class="panel"><h2>Risk trend: '
+        + status
+        + "</h2>"
+        + "".join(details)
+        + "</section>"
+    )
+
+
+def render_html(results, trend=None) -> str:
     results = list(results)
     summary = summarize_findings(results)
+    remediation = {
+        item["finding_id"]: item for item in build_remediation_plan(results)
+    }
 
     cards = []
     for finding in results:
+        recommendation = remediation[finding.id]
         cards.append(
             f"""
             <section class="finding">
@@ -67,6 +111,8 @@ def render_html(results) -> str:
               <p><strong>STRIDE:</strong> {_list(finding.threats)}</p>
               <p><strong>ATT&CK:</strong> {_list(finding.attack_techniques)}</p>
               <p><strong>Why:</strong> {html.escape(" ".join(finding.rationale) or "No additional rationale.")}</p>
+              <p><strong>Remediation priority:</strong> {html.escape(recommendation["priority"])}</p>
+              <p><strong>Recommended action:</strong> {html.escape(recommendation["action"])}</p>
             </section>
             """
         )
@@ -113,9 +159,8 @@ li {{ display: flex; justify-content: space-between; padding: 6px 0; border-bott
 .metrics {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }}
 .metrics span {{ padding: 8px; background: #f2f2f3; border-radius: 6px; font-size: .9rem; }}
 .path-card {{ margin: 12px 0; }}
-.path-flow {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }}
+.path-summary {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }}
 .path-node {{ padding: 9px 12px; background: #f2f2f3; border-radius: 7px; }}
-.path-node:not(:last-child)::after {{ content: "→"; margin-left: 8px; }}
 .empty {{ background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 32px; text-align: center; }}
 @media (max-width: 760px) {{
   .summary, .panels, .metrics {{ grid-template-columns: 1fr 1fr; }}
@@ -138,6 +183,7 @@ li {{ display: flex; justify-content: space-between; padding: 6px 0; border-bott
   <section class="panel"><h2>Decisions</h2><ul>{decision_items}</ul></section>
 </div>
 {_attack_paths(results)}
+{_trend_section(trend)}
 {empty}
 {"".join(cards)}
 </body>

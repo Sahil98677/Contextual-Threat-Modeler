@@ -12,6 +12,12 @@ class Asset:
     production: bool = True
     owner: str = ""
     tags: list[str] = field(default_factory=list)
+    aliases: list[str] = field(default_factory=list)
+    networks: list[str] = field(default_factory=list)
+    trust_zones: list[str] = field(default_factory=list)
+    identity_ids: list[str] = field(default_factory=list)
+    reachable_asset_ids: list[str] = field(default_factory=list)
+    parent_asset_id: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

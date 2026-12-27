@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<nmaprun>
+  <host>
+    <address addr="192.0.2.20" addrtype="ipv4"/>
+    <hostnames><hostname name="db.example.test"/></hostnames>
+    <ports>
+      <port protocol="tcp" portid="5432">
+        <state state="open"/>
+        <service name="postgresql"/>
+      </port>
+    </ports>
+  </host>
+</nmaprun>

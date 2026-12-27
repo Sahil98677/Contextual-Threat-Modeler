@@ -1,0 +1,30 @@
+{
+  "fixtures": [
+    {
+      "scanner": "nessus",
+      "version": "Tenable Nessus 10-compatible",
+      "file": "nessus-v10.nessus"
+    },
+    {
+      "scanner": "nmap",
+      "version": "Nmap 7-compatible",
+      "file": "nmap-v7.xml"
+    },
+    {
+      "scanner": "nuclei",
+      "version": "Nuclei 3-compatible",
+      "file": "nuclei-v3.jsonl"
+    },
+    {
+      "scanner": "trivy",
+      "version": "Trivy 0.50-compatible",
+      "file": "trivy-v0.50.json"
+    },
+    {
+      "scanner": "qualys-xml",
+      "version": "Qualys XML 2-compatible",
+      "file": "qualys-v2.xml"
+    }
+  ],
+  "notice": "Synthetic anonymized compatibility fixtures; not extracted from customer scans."
+}

@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from .decision.decision_engine import risk_level
 
 SNAPSHOT_PREFIX = "snapshot-"
 SNAPSHOT_SUFFIX = ".json"
@@ -41,13 +44,7 @@ class RiskSnapshot:
 
 
 def _risk_bucket(score: float) -> str:
-    if score >= 85:
-        return "critical"
-    if score >= 70:
-        return "high"
-    if score >= 45:
-        return "medium"
-    return "low"
+    return risk_level(score).lower()
 
 
 def create_snapshot(
@@ -63,7 +60,7 @@ def create_snapshot(
         counts[_risk_bucket(float(finding.score))] += 1
         grouped.setdefault(finding.asset_id, []).append(finding)
 
-    assets = []
+    assets: list[AssetSnapshot] = []
     for asset_id, findings in sorted(grouped.items()):
         asset_scores = [float(item.score) for item in findings]
         asset_counts = {name: 0 for name in counts}
@@ -108,12 +105,11 @@ def save_snapshot(snapshot: RiskSnapshot, history_dir: str | Path) -> Path:
     directory = Path(history_dir)
     directory.mkdir(parents=True, exist_ok=True)
 
-    stamp = (
-        snapshot.timestamp
-        .replace(":", "")
-        .replace("-", "")
-        .replace("+", "")
-    )
+    # Timestamps may be supplied by callers; keep them from introducing path
+    # separators or other filesystem-special characters into the snapshot name.
+    stamp = re.sub(r"[^A-Za-z0-9_.-]+", "_", snapshot.timestamp).strip("._-")
+    if not stamp:
+        stamp = "untimestamped"
     path = directory / f"{SNAPSHOT_PREFIX}{stamp}{SNAPSHOT_SUFFIX}"
 
     if path.exists():
@@ -189,7 +185,7 @@ def compare_snapshots(
         status = "STABLE"
 
     previous_assets = {item.asset_id: item for item in previous.assets}
-    assets = []
+    assets: list[dict[str, str | float | None]] = []
 
     for item in current.assets:
         old = previous_assets.get(item.asset_id)

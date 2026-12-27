@@ -82,12 +82,17 @@ def test_sarif_report_contains_prioritized_findings(sample_results):
 
     assert payload["version"] == "2.1.0"
     assert payload["runs"][0]["tool"]["driver"]["name"] == "Contextual Threat Modeler"
+    assert payload["runs"][0]["tool"]["driver"]["semanticVersion"] == "1.1.0"
+    assert payload["runs"][0]["tool"]["driver"]["informationUri"]
     assert len(payload["runs"][0]["results"]) == len(sample_results)
     for result in payload["runs"][0]["results"]:
         assert result["level"] in {"error", "warning", "note"}
         assert result["properties"]["priority"] in {"P1", "P2", "P3", "P4"}
         assert result["message"]["text"]
-        assert result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        uri = result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        assert uri
+        assert not uri.startswith("/")
+        assert result["locations"][0]["physicalLocation"]["region"]["startLine"] == 1
 
 
 def test_sarif_report_is_deterministic_and_sorted_by_finding_id(sample_results):

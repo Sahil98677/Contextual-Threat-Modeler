@@ -21,6 +21,13 @@ LEVEL_BY_RISK = {
 }
 
 
+def _artifact_uri(path: str | None) -> str:
+    normalized = (path or ".").strip()
+    if normalized.startswith("/"):
+        normalized = normalized.lstrip("/")
+    return normalized or "."
+
+
 def _rule_id(finding: Any) -> str:
     cwe = finding.vulnerability.get("cwe")
     if isinstance(cwe, str) and re.fullmatch(r"CWE-\d+", cwe.strip(), re.IGNORECASE):
@@ -56,6 +63,7 @@ def render_sarif(results) -> str:
         )
         remediation = remediation_by_id[finding.id]
         rationale = remediation["rationale"]
+        artifact_uri = _artifact_uri(finding.path)
         sarif_results.append(
             {
                 "ruleId": rule_id,
@@ -70,8 +78,12 @@ def render_sarif(results) -> str:
                     {
                         "physicalLocation": {
                             "artifactLocation": {
-                                "uri": finding.path or ".",
-                            }
+                                "uri": artifact_uri,
+                            },
+                            "region": {
+                                "startLine": 1,
+                                "endLine": 1,
+                            },
                         },
                         "logicalLocations": [
                             {
@@ -104,6 +116,8 @@ def render_sarif(results) -> str:
                 "tool": {
                     "driver": {
                         "name": "Contextual Threat Modeler",
+                        "informationUri": "https://github.com/Sahil98677/Contextual-Threat-Modeler",
+                        "semanticVersion": "1.1.0",
                         "rules": [rules[key] for key in sorted(rules)],
                     }
                 },

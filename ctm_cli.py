@@ -1,6 +1,4 @@
 ﻿import argparse
-import hashlib
-import json
 import os
 import sys
 import tempfile
@@ -10,16 +8,15 @@ from pathlib import Path
 from adapters.registry import list_adapters
 from ctm import __version__
 from ctm.api import serve_api
-from ctm.decision.decision_engine import risk_level
+from ctm.config import apply_config_defaults, load_config
 from ctm.engine import run
 from ctm.enrichment import PublicEnrichmentProvider
-from ctm.config import apply_config_defaults, load_config
 from ctm.performance import (
     IncrementalCache,
     TrendDatabase,
     hash_directory,
-    run_scanner_parallel,
     merge_parallel_results,
+    run_scanner_parallel,
 )
 from ctm.reporting.console import render_console
 from ctm.reporting.html_report import render_html

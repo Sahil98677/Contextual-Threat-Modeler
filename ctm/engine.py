@@ -1,11 +1,11 @@
 from typing import Any
 
+from .compliance import enrich_finding_with_compliance
 from .context.asset import build_asset
 from .decision.decision_engine import decide
 from .ingestion import load_inputs, normalize
 from .models import Finding
 from .scoring.risk import calculate_risk
-from .compliance import enrich_finding_with_compliance
 from .threat.attack_paths import build_correlated_attack_paths
 from .threat.mapping import apply_threat_mappings
 

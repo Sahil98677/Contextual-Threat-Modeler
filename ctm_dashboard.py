@@ -1111,22 +1111,21 @@ def main() -> None:
     # ── Saved filter presets ─────────────────────────────────────
     st.sidebar.markdown('<div class="ctm-sidebar-label">Saved filter presets</div>', unsafe_allow_html=True)
     preset_name = st.sidebar.text_input("Save current filters as", key="preset_name")
-    if st.sidebar.button("Save preset", key="save_preset"):
-        if preset_name:
-            presets = st.session_state.get("ctm_filter_presets", {})
-            presets[preset_name] = {
-                "risk_levels": st.session_state.get("ctm_filter_risk", []),
-                "decisions": st.session_state.get("ctm_filter_decision", []),
-                "owners": st.session_state.get("ctm_filter_owner", []),
-                "cwes": st.session_state.get("ctm_filter_cwe", []),
-                "cves": st.session_state.get("ctm_filter_cve", []),
-                "statuses": st.session_state.get("ctm_filter_status", []),
-                "sla_statuses": st.session_state.get("ctm_filter_sla", []),
-                "minimum_confidence": st.session_state.get("ctm_filter_confidence", 0.0),
-                "search": st.session_state.get("ctm_filter_search", ""),
-            }
-            st.session_state["ctm_filter_presets"] = presets
-            st.sidebar.success(f"Preset '{preset_name}' saved")
+    if st.sidebar.button("Save preset", key="save_preset") and preset_name:
+        presets = st.session_state.get("ctm_filter_presets", {})
+        presets[preset_name] = {
+            "risk_levels": st.session_state.get("ctm_filter_risk", []),
+            "decisions": st.session_state.get("ctm_filter_decision", []),
+            "owners": st.session_state.get("ctm_filter_owner", []),
+            "cwes": st.session_state.get("ctm_filter_cwe", []),
+            "cves": st.session_state.get("ctm_filter_cve", []),
+            "statuses": st.session_state.get("ctm_filter_status", []),
+            "sla_statuses": st.session_state.get("ctm_filter_sla", []),
+            "minimum_confidence": st.session_state.get("ctm_filter_confidence", 0.0),
+            "search": st.session_state.get("ctm_filter_search", ""),
+        }
+        st.session_state["ctm_filter_presets"] = presets
+        st.sidebar.success(f"Preset '{preset_name}' saved")
 
     presets = st.session_state.get("ctm_filter_presets", {})
     if presets:

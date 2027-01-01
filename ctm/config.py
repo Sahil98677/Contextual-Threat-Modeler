@@ -21,7 +21,6 @@ Expected ``ctm.yaml`` structure:
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -41,14 +40,14 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
         return {}
 
     try:
-        import yaml  # type: ignore[import-not-found]
+        import yaml  # type: ignore[import-untyped]
     except ImportError:
         return _parse_minimal_yaml(config_path.read_text(encoding="utf-8"))
 
     try:
         data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except Exception:
+    except yaml.YAMLError:
         return _parse_minimal_yaml(config_path.read_text(encoding="utf-8"))
 
 
@@ -71,7 +70,7 @@ def _parse_minimal_yaml(text: str) -> dict[str, Any]:
             continue
 
         # Detect nested section (indented key: value)
-        if line.startswith("  ") or line.startswith("\t"):
+        if line.startswith(("  ", "\t")):
             if current_section is None:
                 continue
             indent = len(line) - len(line.lstrip())

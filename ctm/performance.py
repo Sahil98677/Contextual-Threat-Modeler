@@ -13,13 +13,12 @@ import json
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from ctm.scanner_engine import run_scanner_with_diagnostics
-from ctm.trends import build_trend
 
 
 @dataclass
@@ -107,7 +106,6 @@ def run_scanner_parallel(
                 if progress_callback is not None:
                     progress_callback(completed[0], len(scanner_exports))
 
-    total = len(scanner_exports)
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         futures = {
             executor.submit(_run_one, i, scanner, path): i
@@ -125,11 +123,8 @@ def merge_parallel_results(results: list[ParallelResult]) -> tuple[list[Any], di
     Returns:
         (merged_findings, merged_ingestion)
     """
-    from ctm.scanner_engine import _ingestion_summary
-
     all_findings: list[Any] = []
     all_records: list[dict[str, Any]] = []
-    all_diagnostics: list[dict[str, Any]] = []
     errors: list[str] = []
     total_duration = 0.0
 
@@ -320,6 +315,7 @@ class TrendDatabase:
                     )
 
                 conn.commit()
+                assert snapshot_id is not None
                 return snapshot_id
             finally:
                 conn.close()

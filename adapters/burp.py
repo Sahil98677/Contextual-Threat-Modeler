@@ -13,7 +13,7 @@ from typing import Any
 
 from defusedxml import ElementTree as ET
 
-from .base import ScannerAdapter, ensure_adapter_path, require_mapping
+from .base import ScannerAdapter, ensure_adapter_path
 
 
 def _local_name(element: ET.Element) -> str:
@@ -68,7 +68,6 @@ def _extract_issue(issue: ET.Element, index: int) -> dict[str, Any]:
         issue, "name", f"Burp issue {index + 1}"
     )
     severity_raw = _child_text(issue, "severity", "medium").strip()
-    confidence_raw = _child_text(issue, "confidence", "medium").strip()
     severity_score = _severity_to_score(severity_raw)
 
     host = _child_text(issue, "host", "unknown").strip()

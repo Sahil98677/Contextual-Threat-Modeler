@@ -6,14 +6,14 @@ from typing import Any
 
 from adapters.registry import parse_export_with_diagnostics
 
+from .compliance import enrich_finding_with_compliance
 from .context.asset import build_asset
 from .decision.decision_engine import decide
 from .enrichment import PublicEnrichmentProvider
+from .false_positives import reduce_false_positives
 from .models import Finding
 from .scanner import normalize_scanner_records
 from .scoring.risk import calculate_risk
-from .compliance import enrich_finding_with_compliance
-from .false_positives import reduce_false_positives
 from .threat.attack_paths import build_correlated_attack_paths
 from .threat.mapping import apply_threat_mappings
 

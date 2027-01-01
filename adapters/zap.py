@@ -82,9 +82,6 @@ class ZAPAdapter(ScannerAdapter):
                     alert, f"ZAP alert {alert_index} on site {site_index}"
                 )
                 risk_raw = alert_record.get("@risk", "medium").strip()
-                confidence_raw = alert_record.get(
-                    "@confidence", "medium"
-                ).strip()
                 score = _risk_to_score(risk_raw)
 
                 path_val = "/"

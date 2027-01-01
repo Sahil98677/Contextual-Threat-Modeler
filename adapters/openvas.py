@@ -28,7 +28,7 @@ from typing import Any
 
 from defusedxml import ElementTree as ET
 
-from .base import ScannerAdapter, ensure_adapter_path, require_mapping
+from .base import ScannerAdapter, ensure_adapter_path
 
 
 def _local_name(element: ET.Element) -> str:

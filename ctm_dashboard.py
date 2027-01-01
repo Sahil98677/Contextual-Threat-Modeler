@@ -353,87 +353,32 @@ def update_finding_workflow(
 
 def _theme_css(dark_mode: bool = True) -> str:
     """Return the CTM security operations visual system."""
-    if dark_mode:
-        values = {
-            "CTM_BG": "#081018",
-            "CTM_PANEL": "#0d1722",
-            "CTM_PANEL_2": "#111e2b",
-            "CTM_BORDER": "#345064",
-            "CTM_BORDER_STRONG": "#45d9ff",
-            "CTM_TEXT": "#ffffff",
-            "CTM_MUTED": "#cbd5e1",
-            "CTM_CYAN": "#45d9ff",
-            "CTM_CYAN_SOFT": "rgba(69, 217, 255, .15)",
-            "CTM_AMBER": "#ffbd55",
-            "CTM_RED": "#ff6b6b",
-            "CTM_GREEN": "#69d5a4",
-            "CTM_SHADOW": "0 18px 50px rgba(0, 0, 0, .4)",
-            "CTM_HEADER_BG": "#0d1722",
-            "CTM_HEADER_BORDER": "#345064",
-            "CTM_SIDEBAR_BG": "#0d1722",
-            "CTM_SIDEBAR_TEXT": "#e6edf3",
-            "CTM_RADIO_CHECKED_BG": "var(--ctm-cyan-soft)",
-            "CTM_RADIO_CHECKED_BORDER": "#45d9ff",
-            "CTM_KPI_AFTER_BORDER": "rgba(69, 217, 255, .25)",
-            "CTM_PANEL_GRADIENT": "linear-gradient(145deg, #0d1722, #081018)",
-            "CTM_APP_GRADIENT": (
-                "linear-gradient(180deg, #081018 0%, #0d1722 52%, #111e2b 100%)"
-            ),
-        }
-    else:
-        # Light mode = professional dark-slate (like a SOC dashboard), NOT bright white
-        values = {
-            "CTM_BG": "#0f172a",
-            "CTM_PANEL": "#1e293b",
-            "CTM_PANEL_2": "#334155",
-            "CTM_BORDER": "#475569",
-            "CTM_BORDER_STRONG": "#22d3ee",
-            "CTM_TEXT": "#f8fafc",
-            "CTM_MUTED": "#94a3b8",
-            "CTM_CYAN": "#22d3ee",
-            "CTM_CYAN_SOFT": "rgba(34, 211, 238, .15)",
-            "CTM_AMBER": "#fbbf24",
-            "CTM_RED": "#ef4444",
-            "CTM_GREEN": "#22c55e",
-            "CTM_SHADOW": "0 4px 20px rgba(0, 0, 0, .4)",
-            "CTM_HEADER_BG": "#1e293b",
-            "CTM_HEADER_BORDER": "#475569",
-            "CTM_SIDEBAR_BG": "#1e293b",
-            "CTM_SIDEBAR_TEXT": "#cbd5e1",
-            "CTM_RADIO_CHECKED_BG": "var(--ctm-cyan-soft)",
-            "CTM_RADIO_CHECKED_BORDER": "rgba(34, 211, 238, .4)",
-            "CTM_KPI_AFTER_BORDER": "rgba(34, 211, 238, .15)",
-            "CTM_PANEL_GRADIENT": "linear-gradient(145deg, #1e293b, #0f172a)",
-            "CTM_APP_GRADIENT": (
-                "radial-gradient(circle at 86% 0%, rgba(34, 211, 238, .06), transparent 28%), "
-                "linear-gradient(180deg, #0f172a 0%, #1e293b 100%)"
-            ),
-        }
-
     css = """
     :root {
-        --ctm-bg: __CTM_BG__;
-        --ctm-panel: __CTM_PANEL__;
-        --ctm-panel-2: __CTM_PANEL_2__;
-        --ctm-border: __CTM_BORDER__;
-        --ctm-border-strong: __CTM_BORDER_STRONG__;
-        --ctm-text: __CTM_TEXT__;
-        --ctm-muted: __CTM_MUTED__;
-        --ctm-cyan: __CTM_CYAN__;
-        --ctm-cyan-soft: __CTM_CYAN_SOFT__;
-        --ctm-amber: __CTM_AMBER__;
-        --ctm-red: __CTM_RED__;
-        --ctm-green: __CTM_GREEN__;
-        --ctm-shadow: __CTM_SHADOW__;
+        --ctm-bg: #081018;
+        --ctm-panel: #0d1722;
+        --ctm-panel-2: #111e2b;
+        --ctm-border: #233445;
+        --ctm-border-strong: #345064;
+        --ctm-text: #e6edf3;
+        --ctm-muted: #8fa5b8;
+        --ctm-cyan: #45d9ff;
+        --ctm-cyan-soft: rgba(69, 217, 255, .10);
+        --ctm-amber: #ffbd55;
+        --ctm-red: #ff6b6b;
+        --ctm-green: #69d5a4;
+        --ctm-shadow: 0 18px 50px rgba(0, 0, 0, .28);
     }
     .stApp {
-        background: __CTM_APP_GRADIENT__ !important;
+        background:
+            radial-gradient(circle at 86% 0%, rgba(69, 217, 255, .08), transparent 28%),
+            linear-gradient(180deg, #081018 0%, #071019 52%, #050b11 100%) !important;
         color: var(--ctm-text);
         font-family: Inter, Aptos, "Segoe UI", sans-serif;
     }
     [data-testid="stHeader"] {
-        background: __CTM_HEADER_BG__ !important;
-        border-bottom: 1px solid __CTM_HEADER_BORDER__;
+        background: rgba(8, 16, 24, .78) !important;
+        border-bottom: 1px solid rgba(52, 80, 100, .45);
         backdrop-filter: blur(18px);
     }
     [data-testid="stAppViewContainer"] .main,
@@ -441,12 +386,12 @@ def _theme_css(dark_mode: bool = True) -> str:
         padding-top: 3.25rem !important;
     }
     [data-testid="stSidebar"] {
-        background: __CTM_SIDEBAR_BG__ !important;
+        background: rgba(7, 14, 21, .94) !important;
         border-right: 1px solid var(--ctm-border);
     }
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
     [data-testid="stSidebar"] label {
-        color: __CTM_SIDEBAR_TEXT__;
+        color: #b8c8d6;
     }
     [data-testid="stSidebar"] h2 {
         color: var(--ctm-text);
@@ -456,7 +401,7 @@ def _theme_css(dark_mode: bool = True) -> str:
         color: var(--ctm-cyan);
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: .68rem;
-        font-weight: 500;
+        font-weight: 800;
         letter-spacing: .12em;
         text-transform: uppercase;
     }
@@ -470,8 +415,8 @@ def _theme_css(dark_mode: bool = True) -> str:
         transition: border-color .18s ease, background .18s ease;
     }
     [data-testid="stSidebar"] [role="radio"]:has(input:checked) {
-        background: __CTM_RADIO_CHECKED_BG__;
-        border-color: __CTM_RADIO_CHECKED_BORDER__;
+        background: var(--ctm-cyan-soft);
+        border-color: rgba(69, 217, 255, .34);
     }
     .block-container {
         max-width: 1480px;
@@ -554,7 +499,7 @@ def _theme_css(dark_mode: bool = True) -> str:
         inset: auto -25px -44px auto;
         width: 100px;
         height: 100px;
-        border: 1px solid __CTM_KPI_AFTER_BORDER__;
+        border: 1px solid rgba(69, 217, 255, .16);
         border-radius: 50%;
     }
     .ctm-kpi-label {
@@ -575,7 +520,7 @@ def _theme_css(dark_mode: bool = True) -> str:
     .ctm-kpi-accent .ctm-kpi-value { color: var(--ctm-cyan); }
     .ctm-kpi-alert .ctm-kpi-value { color: var(--ctm-amber); }
     .ctm-panel {
-        background: __CTM_PANEL_GRADIENT__;
+        background: linear-gradient(145deg, rgba(17, 30, 43, .96), rgba(13, 23, 34, .96));
         border: 1px solid var(--ctm-border);
         border-radius: 14px;
         padding: 18px;
@@ -781,157 +726,28 @@ def _theme_css(dark_mode: bool = True) -> str:
         }
         .ctm-distribution-label { font-size: .76rem; }
     }
-    /* ── Visibility Enhancements ── */
-    .stApp, .stApp * {
-        font-size: 1rem !important;
-    }
-    h1, h2, h3, h4 {
-        font-weight: 700 !important;
-        color: var(--ctm-text) !important;
-    }
-    .stMarkdown, .stMarkdown p, .stMarkdown div {
-        color: var(--ctm-text) !important;
-        font-size: 1rem !important;
-    }
-    .stMetricLabel, .stMetricDelta, .stMetricValue {
-        color: var(--ctm-text) !important;
-        font-weight: 600 !important;
-    }
-    .stMetricValue {
-        font-size: 1.5rem !important;
-    }
-    [data-testid="stMetric"] {
-        background: linear-gradient(145deg, var(--ctm-panel-2), var(--ctm-panel)) !important;
-        border: 2px solid var(--ctm-border) !important;
-        padding: 20px !important;
-    }
-    .stButton > button, .stDownloadButton > button {
-        font-size: 1rem !important;
-        font-weight: 600 !important;
-        padding: 10px 20px !important;
-        border: 2px solid var(--ctm-border-strong) !important;
-        background: var(--ctm-panel-2) !important;
-        color: var(--ctm-text) !important;
-    }
-    .stButton > button[kind="primary"] {
-        background: var(--ctm-cyan) !important;
-        color: #081018 !important;
-        border: 2px solid var(--ctm-cyan) !important;
-        font-weight: 700 !important;
-    }
-    .stButton > button:hover, .stDownloadButton > button:hover {
-        border-color: var(--ctm-cyan) !important;
-        color: var(--ctm-cyan) !important;
-    }
-    .stButton > button[kind="primary"]:hover {
-        background: #75e5ff !important;
-    }
-    .stSelectbox > div > div, .stMultiSelect > div > div {
-        background: var(--ctm-panel-2) !important;
-        border: 2px solid var(--ctm-border) !important;
-        color: var(--ctm-text) !important;
-    }
-    .stTextInput > div > div > input {
-        background: var(--ctm-panel-2) !important;
-        border: 2px solid var(--ctm-border) !important;
-        color: var(--ctm-text) !important;
-    }
-    .stSlider > div > div > div {
-        color: var(--ctm-cyan) !important;
-    }
-    .stRadio > div, .stToggle > div {
-        color: var(--ctm-text) !important;
-    }
-    .stDataFrame, .stDataEditor {
-        border: 2px solid var(--ctm-border) !important;
-        font-size: 1rem !important;
-    }
-    .stDataFrame th, .stDataEditor th {
-        background: var(--ctm-panel-2) !important;
-        color: var(--ctm-text) !important;
-        font-weight: 700 !important;
-    }
-    .stDataFrame td, .stDataEditor td {
-        background: var(--ctm-panel) !important;
-        color: var(--ctm-text) !important;
-    }
-    .risk-pill, .decision-pill {
-        font-size: 12px !important;
-        font-weight: 700 !important;
-        padding: 4px 10px !important;
-        border: 2px solid var(--ctm-border) !important;
-    }
-    .ctm-kpi-label {
-        font-size: .85rem !important;
-        font-weight: 700 !important;
-        color: var(--ctm-muted) !important;
-    }
-    .ctm-kpi-value {
-        font-size: 2rem !important;
-        font-weight: 800 !important;
-        color: var(--ctm-text) !important;
-    }
-    .ctm-eyebrow {
-        font-size: .8rem !important;
-        font-weight: 800 !important;
-        letter-spacing: .2em !important;
-    }
-    .ctm-sidebar-label {
-        font-size: .8rem !important;
-        font-weight: 800 !important;
-    }
-    .stSidebar, [data-testid="stSidebar"] {
-        background: var(--ctm-sidebar-bg) !important;
-        border-right: 2px solid var(--ctm-border) !important;
-    }
-    .stSidebar * {
-        color: var(--ctm-sidebar-text) !important;
-        font-weight: 400 !important;
-    }
-    .path-node {
-        background: var(--ctm-panel-2) !important;
-        border: 2px solid var(--ctm-border) !important;
-        color: var(--ctm-text) !important;
-        font-weight: 600 !important;
-        padding: 10px 14px !important;
-    }
-    .path-card {
-        border: 2px solid var(--ctm-border) !important;
-        padding: 20px !important;
-        margin: 16px 0 !important;
-    }
-    div[data-testid="stForm"], div[data-testid="stExpander"] {
-        background: var(--ctm-panel) !important;
-        border: 2px solid var(--ctm-border) !important;
-        padding: 20px !important;
-        border-radius: 14px !important;
-    }
-    div[data-testid="stExpander"] > div > div {
-        background: var(--ctm-panel) !important;
-    }
-    .stExpander header {
-        color: var(--ctm-text) !important;
-        font-weight: 700 !important;
-        font-size: 1.1rem !important;
-    }
-    .stAlert, .stSuccess, .stError, .stWarning, .stInfo {
-        font-size: 1rem !important;
-        font-weight: 600 !important;
-        border: 2px solid !important;
-        padding: 16px !important;
-    }
-    /* Ensure all text is readable */
-    p, span, div, label, td, th, li {
-        color: var(--ctm-text) !important;
-        opacity: 1 !important;
-    }
-    .muted, [data-testid="stMetricLabel"], [data-testid="stMetricDelta"] {
-        color: var(--ctm-muted) !important;
-        opacity: 0.9 !important;
-    }
     """
-    for key, val in values.items():
-        css = css.replace(f"__{key}__", val)
+    if not dark_mode:
+        # Alternate dark-slate surfaces while keeping the exact same font colors
+        css += """
+        :root {
+            --ctm-bg: #0f172a;
+            --ctm-panel: #1e293b;
+            --ctm-panel-2: #334155;
+            --ctm-border: #475569;
+            --ctm-border-strong: #64748b;
+        }
+        .stApp {
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%) !important;
+        }
+        [data-testid="stHeader"] {
+            background: rgba(15, 23, 42, .92) !important;
+            border-bottom: 1px solid rgba(71, 85, 105, .5);
+        }
+        [data-testid="stSidebar"] {
+            background: #1e293b !important;
+        }
+        """
     return css
 
 

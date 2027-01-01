@@ -22,8 +22,9 @@ build/
 # CTM local history
 .ctm-history/
 
-# CTM generated trend database
+# CTM generated caches and trend database
 .ctm-trends.sqlite
+.ctm-cache/
 *.sqlite
 
 # Local editor / OS files

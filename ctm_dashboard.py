@@ -17,6 +17,11 @@ from urllib.parse import urlparse
 
 from defusedxml.ElementTree import ParseError
 
+from ctm.compliance import (
+    compliance_control_matrix,
+    compliance_summary,
+    finding_compliance_controls,
+)
 from ctm.decision.decision_engine import risk_level
 from ctm.engine import run
 from ctm.reporting.html_report import render_html
@@ -73,6 +78,7 @@ def build_dashboard_summary(findings: Iterable[Any]) -> dict[str, Any]:
         "risk_levels": levels,
         "decisions": decisions,
         "attack_paths": sorted(paths.values(), key=lambda p: (-float(p.get("path_score", 0)), str(p.get("path_id", "")))),
+        "compliance": compliance_summary(items),
     }
 
 
@@ -81,6 +87,7 @@ def finding_table_rows(findings: Iterable[Any]) -> list[dict[str, Any]]:
     rows = []
     remediation = {item["finding_id"]: item for item in build_remediation_plan(items)}
     for finding in items:
+        controls = finding_compliance_controls(finding)
         rows.append({
             "ID": finding.id,
             "Risk": risk_level(float(finding.score)),
@@ -90,6 +97,9 @@ def finding_table_rows(findings: Iterable[Any]) -> list[dict[str, Any]]:
             "Priority": remediation.get(finding.id, {}).get("priority", ""),
             "Asset": finding.asset_id,
             "Endpoint": f"{finding.method} {finding.path}".strip(),
+            "Compliance": ", ".join(
+                f"{ctrl['framework']} {ctrl['control_id']}" for ctrl in controls
+            ) or "—",
         })
     return rows
 
@@ -107,6 +117,7 @@ def filter_findings(
     minimum_confidence: float,
     search: str,
     now: datetime,
+    frameworks: list[str] | None = None,
 ) -> list[Any]:
     """Apply dashboard filters without changing finding or risk data."""
     items = list(findings)
@@ -149,6 +160,12 @@ def filter_findings(
             continue
         if float(finding.confidence) < minimum_confidence:
             continue
+        if frameworks is not None:
+            finding_frameworks = {
+                ctrl["framework"] for ctrl in finding_compliance_controls(finding)
+            }
+            if not finding_frameworks.intersection(frameworks):
+                continue
         if query and query not in searchable:
             continue
         filtered.append(finding)
@@ -960,6 +977,7 @@ def main() -> None:
             "cves": st.session_state.get("ctm_filter_cve", []),
             "statuses": st.session_state.get("ctm_filter_status", []),
             "sla_statuses": st.session_state.get("ctm_filter_sla", []),
+            "frameworks": st.session_state.get("ctm_filter_framework", []),
             "minimum_confidence": st.session_state.get("ctm_filter_confidence", 0.0),
             "search": st.session_state.get("ctm_filter_search", ""),
         }
@@ -982,6 +1000,7 @@ def main() -> None:
             st.session_state["ctm_filter_cve"] = preset.get("cves", [])
             st.session_state["ctm_filter_status"] = preset.get("statuses", [])
             st.session_state["ctm_filter_sla"] = preset.get("sla_statuses", [])
+            st.session_state["ctm_filter_framework"] = preset.get("frameworks", [])
             st.session_state["ctm_filter_confidence"] = preset.get("minimum_confidence", 0.0)
             st.session_state["ctm_filter_search"] = preset.get("search", "")
             st.sidebar.success(f"Preset '{selected_preset}' applied")
@@ -1019,6 +1038,7 @@ def main() -> None:
             "Assets",
             "Attack paths",
             "Threat mappings",
+            "Compliance",
             "Reports",
         ),
     )
@@ -1205,6 +1225,18 @@ def main() -> None:
             key="ctm_filter_confidence",
         )
 
+        framework_options = sorted({
+            ctrl["framework"]
+            for item in findings
+            for ctrl in finding_compliance_controls(item)
+        })
+        framework_filter = st.multiselect(
+            "Compliance framework",
+            framework_options,
+            default=framework_options,
+            key="ctm_filter_framework",
+        )
+
         search = st.text_input(
             "Search ID, asset, endpoint, or vulnerability",
             key="ctm_filter_search",
@@ -1221,6 +1253,7 @@ def main() -> None:
             minimum_confidence=min_confidence,
             search=search,
             now=datetime.now(timezone.utc),
+            frameworks=framework_filter,
         )
         filtered_rows = finding_table_rows(filtered)
         st.caption(f"{len(filtered)} of {len(findings)} findings")
@@ -1267,6 +1300,17 @@ def main() -> None:
             with st.expander("Threat mappings"):
                 st.write("**STRIDE:** " + (", ".join(finding.threats) or "None mapped"))
                 st.write("**MITRE ATT&CK:** " + (", ".join(finding.attack_techniques) or "None mapped"))
+            with st.expander("Compliance controls"):
+                controls = finding_compliance_controls(finding)
+                if controls:
+                    st.dataframe(
+                        pd.DataFrame(controls),
+                        width="stretch",
+                        hide_index=True,
+                    )
+                else:
+                    st.caption("No compliance controls mapped for this finding.")
+                st.caption("Heuristic CWE mappings; not a formal compliance assessment.")
             with st.expander("Associated candidate paths"):
                 if finding.attack_paths:
                     for path in finding.attack_paths:
@@ -1426,6 +1470,77 @@ def main() -> None:
         st.dataframe(pd.DataFrame(mapping_rows), width="stretch", hide_index=True)
         st.caption("Mappings are those produced by CTM. Review source evidence and limitations before treating them as confirmed.")
 
+    elif nav == "Compliance":
+        st.markdown(
+            _view_header(
+                "Control coverage",
+                "Compliance Mapping",
+                "Trace findings to NIST CSF, ISO/IEC 27001, SOC 2, and PCI DSS controls via CWE heuristics.",
+            ),
+            unsafe_allow_html=True,
+        )
+        comp = summary["compliance"]
+        frameworks = comp["frameworks"]
+        top_control = comp["top_controls"][0] if comp["top_controls"] else None
+        st.markdown(
+            _kpi_grid([
+                ("Mapped findings", f'{comp["findings_with_controls"]}/{comp["total_findings"]}', "ctm-kpi-accent"),
+                ("Frameworks", str(len(frameworks)), ""),
+                ("Top control", top_control["control_id"] if top_control else "—", ""),
+                ("Mapped controls", str(len(compliance_control_matrix(findings))), ""),
+            ]),
+            unsafe_allow_html=True,
+        )
+        st.caption("Mappings are heuristic CWE-to-control associations and are not a formal compliance assessment.")
+        st.divider()
+
+        col_left, col_right = st.columns([1, 1])
+        with col_left:
+            st.subheader("Framework coverage")
+            st.markdown(
+                _distribution_markup(
+                    [
+                        (name, count)
+                        for name, count in sorted(frameworks.items())
+                    ],
+                    empty_message="No compliance controls were mapped for this dataset.",
+                ),
+                unsafe_allow_html=True,
+            )
+        with col_right:
+            st.subheader("Most affected controls")
+            st.markdown(
+                _distribution_markup(
+                    [
+                        (item["control_id"], item["count"])
+                        for item in comp["top_controls"]
+                    ],
+                    empty_message="No controls to display.",
+                ),
+                unsafe_allow_html=True,
+            )
+
+        st.divider()
+        st.subheader("Control matrix")
+        matrix = compliance_control_matrix(findings)
+        if matrix:
+            st.dataframe(
+                pd.DataFrame([
+                    {
+                        "Framework": row["framework"],
+                        "Control": row["control_id"],
+                        "Name": row["control_name"],
+                        "Findings": row["finding_count"],
+                        "Finding IDs": ", ".join(row["finding_ids"]),
+                    }
+                    for row in matrix
+                ]),
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.info("No compliance controls were mapped for this dataset.")
+
     else:
         st.markdown(
             _view_header(
@@ -1444,11 +1559,15 @@ def main() -> None:
         csv_writer.writerow([
             "ID", "Asset", "Risk", "Score", "Confidence", "Decision",
             "Priority", "Endpoint", "Method", "Path", "CWE", "CVE",
-            "Status", "Internet-facing", "Auth required",
+            "Status", "Internet-facing", "Auth required", "Compliance controls",
         ])
         for finding in findings:
             remediation = build_remediation_plan([finding])
             priority = remediation[0].get("priority", "") if remediation else ""
+            controls = "; ".join(
+                f"{ctrl['framework']} {ctrl['control_id']}"
+                for ctrl in finding_compliance_controls(finding)
+            )
             csv_writer.writerow([
                 finding.id,
                 finding.asset_id,
@@ -1465,17 +1584,34 @@ def main() -> None:
                 finding.vulnerability.get("status", "discovered"),
                 finding.exposure.get("internet_facing", False),
                 finding.exposure.get("authentication_required", False),
+                controls,
             ])
         csv_content = csv_buffer.getvalue()
+
+        compliance_buffer = _io.StringIO()
+        compliance_writer = _csv.writer(compliance_buffer)
+        compliance_writer.writerow([
+            "Framework", "Control", "Name", "Finding count", "Finding IDs",
+        ])
+        for row in compliance_control_matrix(findings):
+            compliance_writer.writerow([
+                row["framework"],
+                row["control_id"],
+                row["control_name"],
+                row["finding_count"],
+                "; ".join(row["finding_ids"]),
+            ])
+        compliance_csv = compliance_buffer.getvalue()
 
         formats = (
             ("JSON report", "application/json", render_json(findings), "ctm-report.json"),
             ("HTML report", "text/html", render_html(findings), "ctm-report.html"),
             ("SARIF 2.1.0", "application/sarif+json", render_sarif(findings), "ctm-report.sarif"),
             ("CSV export", "text/csv", csv_content, "ctm-findings.csv"),
+            ("Compliance CSV", "text/csv", compliance_csv, "ctm-compliance.csv"),
         )
-        r1, r2, r3, r4 = st.columns(4)
-        for (label, mime, content, filename), col in zip(formats, (r1, r2, r3, r4)):
+        r1, r2, r3, r4, r5 = st.columns(5)
+        for (label, mime, content, filename), col in zip(formats, (r1, r2, r3, r4, r5)):
             col.download_button(
                 label,
                 data=content,

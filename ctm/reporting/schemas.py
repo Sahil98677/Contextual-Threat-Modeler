@@ -110,6 +110,7 @@ CTM_REPORT_SCHEMA = {
             },
         },
         "trend": {"type": "object"},
+        "compliance": {"type": "object"},
         "ingestion": {
             "type": "object",
             "required": [
@@ -307,6 +308,7 @@ SARIF_REPORT_SCHEMA = {
                                         "rationale",
                                         "threats",
                                         "attackTechniques",
+                                        "complianceControls",
                                     ],
                                 },
                             },

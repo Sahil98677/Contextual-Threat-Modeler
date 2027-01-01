@@ -164,6 +164,19 @@ def compliance_controls_for_cwe(cwe: str | None) -> list[dict[str, str]]:
     ]
 
 
+def finding_compliance_controls(finding: Any) -> list[dict[str, str]]:
+    """Return compliance controls for a finding.
+
+    Prefers controls attached during engine enrichment; falls back to deriving
+    them from the finding's CWE for callers that construct findings directly.
+    """
+    controls = getattr(finding, "compliance_controls", None)
+    if isinstance(controls, list) and controls:
+        return controls
+    vuln = getattr(finding, "vulnerability", {}) or {}
+    return compliance_controls_for_cwe(vuln.get("cwe", ""))
+
+
 def compliance_summary(findings: list[Any]) -> dict[str, Any]:
     """Aggregate compliance control coverage across findings.
 
@@ -174,9 +187,7 @@ def compliance_summary(findings: list[Any]) -> dict[str, Any]:
     findings_with_controls = 0
 
     for finding in findings:
-        vuln = finding.vulnerability if hasattr(finding, "vulnerability") else {}
-        cwe = vuln.get("cwe", "")
-        controls = compliance_controls_for_cwe(cwe)
+        controls = finding_compliance_controls(finding)
         if controls:
             findings_with_controls += 1
             for ctrl in controls:
@@ -198,6 +209,35 @@ def compliance_summary(findings: list[Any]) -> dict[str, Any]:
             for cid, count in top_controls
         ],
     }
+
+
+def compliance_control_matrix(findings: list[Any]) -> list[dict[str, Any]]:
+    """Return a deterministic per-control matrix with mapped finding IDs."""
+    matrix: dict[tuple[str, str], dict[str, Any]] = {}
+
+    for finding in findings:
+        for ctrl in finding_compliance_controls(finding):
+            key = (ctrl["framework"], ctrl["control_id"])
+            entry = matrix.setdefault(
+                key,
+                {
+                    "framework": ctrl["framework"],
+                    "control_id": ctrl["control_id"],
+                    "control_name": ctrl["control_name"],
+                    "finding_ids": [],
+                },
+            )
+            if finding.id not in entry["finding_ids"]:
+                entry["finding_ids"].append(finding.id)
+
+    rows = list(matrix.values())
+    for row in rows:
+        row["finding_ids"].sort()
+        row["finding_count"] = len(row["finding_ids"])
+    return sorted(
+        rows,
+        key=lambda row: (row["framework"], row["control_id"]),
+    )
 
 
 def enrich_finding_with_compliance(finding: Any) -> None:

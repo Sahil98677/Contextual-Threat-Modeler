@@ -265,9 +265,10 @@ def main() -> int:
                     )
         else:
             results = run(args.input_dir)
+            ingestion = None
 
         # ── Save to incremental cache ────────────────────────────
-        if cache is not None and not ingestion.get("cache_hit", False):
+        if cache is not None and (ingestion is None or not ingestion.get("cache_hit", False)):
             cache.set(
                 args.input_dir,
                 input_hash,

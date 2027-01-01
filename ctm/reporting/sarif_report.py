@@ -7,6 +7,7 @@ from typing import Any
 
 from jsonschema import validate
 
+from ..compliance import finding_compliance_controls
 from ..decision.decision_engine import risk_level
 from .remediation import build_remediation_plan
 from .schemas import SARIF_REPORT_SCHEMA
@@ -104,6 +105,7 @@ def render_sarif(results) -> str:
                     "rationale": finding.rationale,
                     "threats": finding.threats,
                     "attackTechniques": finding.attack_techniques,
+                    "complianceControls": finding_compliance_controls(finding),
                 },
             }
         )

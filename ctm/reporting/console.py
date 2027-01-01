@@ -1,4 +1,5 @@
 from .. import __version__
+from ..compliance import compliance_summary, finding_compliance_controls
 from ..decision.decision_engine import risk_level
 from .remediation import build_remediation_plan
 
@@ -33,6 +34,13 @@ def render_console(results, trend=None, color: bool = False) -> str:
             f"  Likelihood: {finding.likelihood:.2f}/10 | Impact: {finding.impact:.2f}/10 | Confidence: {finding.confidence:.0%}",
             f"  Threats: {', '.join(finding.threats) or 'None'}",
             f"  ATT&CK: {', '.join(finding.attack_techniques) or 'No direct mapping'}",
+            "  Compliance: " + (
+                ", ".join(
+                    f"{ctrl['framework']} {ctrl['control_id']}"
+                    for ctrl in finding_compliance_controls(finding)
+                )
+                or "None mapped"
+            ),
             f"  Attack paths: {len(finding.attack_paths)}",
             "  Why: " + (" ".join(finding.rationale[:3]) or "No additional rationale."),
             f"  Remediation: {remediation[finding.id]['priority']} - {remediation[finding.id]['action']}",
@@ -64,5 +72,16 @@ def render_console(results, trend=None, color: bool = False) -> str:
                 lines.append(f"  {asset['asset_id']}: {asset['status']} ({value})")
         else:
             lines.append("  No previous snapshot available; this run establishes the baseline.")
+    compliance = compliance_summary(results)
+    lines.extend(["", "COMPLIANCE MAPPING", "-" * 78])
+    if compliance["frameworks"]:
+        lines.append(
+            f"  Mapped findings: {compliance['findings_with_controls']}/{compliance['total_findings']}"
+        )
+        for framework, count in compliance["frameworks"].items():
+            lines.append(f"  {framework}: {count} control mappings")
+        lines.append("  Heuristic CWE mappings; not a formal compliance assessment.")
+    else:
+        lines.append("  No compliance controls mapped for this dataset.")
     lines.extend(["", "=" * 78, f"Findings analyzed: {len(results)}", f"Attack paths correlated: {len(paths)}"])
     return "\n".join(lines)

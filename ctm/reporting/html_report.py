@@ -1,5 +1,10 @@
 import html
 
+from ..compliance import (
+    compliance_control_matrix,
+    compliance_summary,
+    finding_compliance_controls,
+)
 from ..decision.decision_engine import risk_level
 from ..scanner_validation import summarize_findings
 from .remediation import build_remediation_plan
@@ -7,6 +12,16 @@ from .remediation import build_remediation_plan
 
 def _list(value, empty="None"):
     return html.escape(", ".join(value) or empty)
+
+
+def _control_list(controls):
+    if not controls:
+        return "None"
+    labels = [
+        f"{ctrl['framework']} {ctrl['control_id']} ({ctrl['control_name']})"
+        for ctrl in controls
+    ]
+    return html.escape("; ".join(labels))
 
 
 def _attack_paths(results):
@@ -44,6 +59,36 @@ def _attack_paths(results):
             """
         )
     return '<section class="panel"><h2>Attack paths</h2>' + "".join(cards) + "</section>"
+
+
+def _compliance_section(results):
+    summary = compliance_summary(results)
+    frameworks = summary["frameworks"]
+    framework_items = "".join(
+        f"<li><strong>{html.escape(str(name))}</strong><span>{count}</span></li>"
+        for name, count in sorted(frameworks.items())
+    ) or "<li><strong>None mapped</strong><span>0</span></li>"
+
+    matrix_rows = "".join(
+        "<tr>"
+        f"<td>{html.escape(str(row['framework']))}</td>"
+        f"<td><code>{html.escape(str(row['control_id']))}</code></td>"
+        f"<td>{html.escape(str(row['control_name']))}</td>"
+        f"<td>{row['finding_count']}</td>"
+        "</tr>"
+        for row in compliance_control_matrix(results)
+    ) or '<tr><td colspan="4">No mapped compliance controls.</td></tr>'
+
+    return (
+        '<section class="panel"><h2>Compliance mapping</h2>'
+        f"<p>{summary['findings_with_controls']} of {summary['total_findings']} "
+        "findings map to at least one control. Mappings are heuristic and are "
+        "not a formal compliance assessment.</p>"
+        f"<ul>{framework_items}</ul>"
+        '<table class="controls"><thead><tr><th>Framework</th><th>Control</th>'
+        "<th>Name</th><th>Findings</th></tr></thead>"
+        f"<tbody>{matrix_rows}</tbody></table></section>"
+    )
 
 
 def _trend_section(trend):
@@ -110,6 +155,7 @@ def render_html(results, trend=None) -> str:
               </div>
               <p><strong>STRIDE:</strong> {_list(finding.threats)}</p>
               <p><strong>ATT&CK:</strong> {_list(finding.attack_techniques)}</p>
+              <p><strong>Compliance:</strong> {_control_list(finding_compliance_controls(finding))}</p>
               <p><strong>Why:</strong> {html.escape(" ".join(finding.rationale) or "No additional rationale.")}</p>
               <p><strong>Remediation priority:</strong> {html.escape(recommendation["priority"])}</p>
               <p><strong>Recommended action:</strong> {html.escape(recommendation["action"])}</p>
@@ -162,6 +208,9 @@ li {{ display: flex; justify-content: space-between; padding: 6px 0; border-bott
 .path-summary {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }}
 .path-node {{ padding: 9px 12px; background: #f2f2f3; border-radius: 7px; }}
 .empty {{ background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 32px; text-align: center; }}
+table.controls {{ width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .92rem; }}
+table.controls th, table.controls td {{ text-align: left; padding: 8px 6px; border-bottom: 1px solid #eee; }}
+table.controls th {{ font-weight: 700; color: #444; }}
 @media (max-width: 760px) {{
   .summary, .panels, .metrics {{ grid-template-columns: 1fr 1fr; }}
 }}
@@ -183,6 +232,7 @@ li {{ display: flex; justify-content: space-between; padding: 6px 0; border-bott
   <section class="panel"><h2>Decisions</h2><ul>{decision_items}</ul></section>
 </div>
 {_attack_paths(results)}
+{_compliance_section(results)}
 {_trend_section(trend)}
 {empty}
 {"".join(cards)}

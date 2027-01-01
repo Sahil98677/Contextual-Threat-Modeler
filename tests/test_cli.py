@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from ctm_cli import main
 
@@ -98,3 +99,54 @@ def test_missing_input_dir_returns_clean_error(monkeypatch, capsys):
     assert main() == 1
     captured = capsys.readouterr()
     assert "ctm: error:" in captured.err
+
+
+def test_parallel_json_report_matches_ingestion_schema(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    sample = Path(__file__).resolve().parents[1] / "mock_inputs" / "scanner_samples" / "nuclei_sample.jsonl"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "ctm",
+            "--parallel",
+            "--scanner",
+            "nuclei",
+            "--export",
+            f"{sample},{sample}",
+            "--format",
+            "json",
+        ],
+    )
+
+    assert main() == 0
+    report = json.loads(capsys.readouterr().out)
+    ingestion = report["ingestion"]
+    assert ingestion["parallel"] is True
+    assert ingestion["records_parsed"] >= ingestion["records_analyzed"]
+    assert "warning_codes" in ingestion
+    assert "compliance" in report
+
+
+def test_incremental_json_report_matches_ingestion_schema(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    source = Path(__file__).resolve().parents[1] / "mock_inputs"
+    target = tmp_path / "input"
+    target.mkdir()
+    for item in source.glob("*.json"):
+        (target / item.name).write_bytes(item.read_bytes())
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["ctm", "--input-dir", str(target), "--incremental", "--format", "json"],
+    )
+    assert main() == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["ingestion"]["incremental"] is True
+    assert report["ingestion"]["records_parsed"] >= report["ingestion"]["records_analyzed"]
+    assert "warning_codes" in report["ingestion"]
+
+    # Second run uses the cache and must also produce a valid report
+    assert main() == 0
+    cached = json.loads(capsys.readouterr().out)
+    assert cached["ingestion"]["cache_hit"] is True
+

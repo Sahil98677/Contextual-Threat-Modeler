@@ -23,7 +23,7 @@ from ctm.reporting.html_report import render_html
 from ctm.reporting.json_report import render_json
 from ctm.reporting.sarif_report import render_sarif
 from ctm.reporting.workflows import build_workflow_summary
-from ctm.scanner_engine import run_scanner_with_diagnostics
+from ctm.scanner_engine import _ingestion_summary, run_scanner_with_diagnostics
 from ctm.trends import build_trend
 
 SCANNERS = tuple(list_adapters())
@@ -214,14 +214,12 @@ def main() -> int:
                 from ctm.models import Finding
 
                 results = [Finding(**item) for item in cached[1]]
-                ingestion = {
-                    "incremental": True,
-                    "cache_hit": True,
-                    "records_analyzed": len(results),
-                }
+                ingestion = _ingestion_summary([{}] * len(results), [])
+                ingestion.update({"incremental": True, "cache_hit": True})
             else:
-                ingestion = {"incremental": True, "cache_hit": False}
                 results = run(args.input_dir)
+                ingestion = _ingestion_summary([{}] * len(results), [])
+                ingestion.update({"incremental": True, "cache_hit": False})
         elif args.export:
             if args.parallel:
                 # Support multiple --export values (comma-separated)
@@ -239,15 +237,19 @@ def main() -> int:
                         f"\r  Progress: [{bar}] {pct:.0f}% ({done}/{total})",
                         end="",
                         flush=True,
+                        file=sys.stderr,
                     )
 
-                print(f"\n  Running {len(scanner_exports)} scanner(s) in parallel...")
+                print(
+                    f"\n  Running {len(scanner_exports)} scanner(s) in parallel...",
+                    file=sys.stderr,
+                )
                 parallel_results = run_scanner_parallel(
                     scanner_exports,
                     enrichment=enrichment_provider,
                     progress_callback=_progress,
                 )
-                print()  # Newline after progress bar
+                print(file=sys.stderr)  # Newline after progress bar
                 if enrichment_provider is not None:
                     enrichment_provider.close()
                 results, ingestion = merge_parallel_results(parallel_results)

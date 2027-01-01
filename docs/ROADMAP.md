@@ -32,6 +32,10 @@ production readiness.
 | M16 | Topology-aware candidate paths | Implemented: explicit reachability and shared-identity relationships remain non-confirmed candidates with limitations. |
 | M17 | Deployment integrations | Implemented: authenticated local API, signed webhooks, Jira, ServiceNow, Splunk HEC, and GitHub code-scanning SARIF adapters. |
 | M18 | Remediation workflows | Implemented: owner/asset/CWE grouping, SLA status, and validated time-bounded exceptions. |
+| M19 | Extended scanner adapters | Implemented: Burp Suite XML, OWASP ZAP JSON, Snyk JSON, and OpenVAS/Greenbone XML adapters with synthetic fixtures; 11 adapters registered dynamically in `adapters/registry.py`. Version-specific real exports still require validation. |
+| M20 | Compliance control mapping | Implemented: heuristic CWE-to-control mappings for NIST CSF v1.1, ISO/IEC 27001:2022, SOC 2, and PCI DSS v4.0 in `ctm/compliance.py`, attached to findings and surfaced in dashboard views, JSON, HTML, SARIF, and CSV outputs. Not a formal compliance assessment. |
+| M21 | False-positive reduction | Implemented: asset/CWE deduplication with path fallback, confidence threshold filtering, and validation-aware confidence adjustment in `ctm/false_positives.py`. Heuristic and conservative; does not suppress independently verified findings. |
+| M22 | Dashboard UX, performance, and config | Implemented: cross-asset attack paths, dark/light theme with `.streamlit/config.toml`, saved filter presets, auto-refresh, CSV exports, parallel ingestion (`--parallel`), incremental cache (`--incremental`), SQLite trend DB (`--trend-db`), `ctm.yaml`, `--dry-run`, and `--interactive`. |
 
 ## Recommended implementation order
 

@@ -123,10 +123,14 @@ def merge_parallel_results(results: list[ParallelResult]) -> tuple[list[Any], di
     Returns:
         (merged_findings, merged_ingestion)
     """
+    from ctm.scanner_engine import _ingestion_summary
+
     all_findings: list[Any] = []
     all_records: list[dict[str, Any]] = []
     errors: list[str] = []
     total_duration = 0.0
+    records_analyzed = 0
+    records_dropped = 0
 
     for result in results:
         if result.error:
@@ -134,18 +138,22 @@ def merge_parallel_results(results: list[ParallelResult]) -> tuple[list[Any], di
             continue
         all_findings.extend(result.findings)
         all_records.extend(result.ingestion.get("warnings", []))
+        records_analyzed += int(
+            result.ingestion.get("records_analyzed", len(result.findings))
+        )
+        records_dropped += int(result.ingestion.get("records_dropped", 0))
         total_duration += result.duration_seconds
 
-    merged_ingestion = {
+    merged_ingestion = _ingestion_summary([{}] * records_analyzed, all_records)
+    merged_ingestion.update({
+        "records_parsed": records_analyzed + records_dropped,
         "parallel": True,
         "scanners": len(results),
         "successful": sum(1 for r in results if not r.error),
         "failed": sum(1 for r in results if r.error),
         "total_duration_seconds": round(total_duration, 3),
         "errors": errors,
-        "warnings": all_records,
-        "warning_count": len(all_records),
-    }
+    })
 
     return all_findings, merged_ingestion
 

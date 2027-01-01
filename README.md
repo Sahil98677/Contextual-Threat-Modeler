@@ -43,6 +43,7 @@ Open [http://127.0.0.1:8501](http://127.0.0.1:8501). For virtual-environment set
 - [Core capabilities](#core-capabilities)
 - [Getting Started](#getting-started)
 - [Reports and scanner inputs](#7-generate-reports)
+- [Compliance, false positives, and performance](#13-map-findings-to-compliance-controls)
 - [Architecture](#architecture)
 - [Risk and decision models](#risk-model)
 - [Validation](#validation)
@@ -71,19 +72,22 @@ Contextual Risk Score → Security Decision → Candidate Attack Paths
 
 ## Core Capabilities
 
-- Scanner and reconnaissance result ingestion
+- Scanner and reconnaissance result ingestion across **11 adapter formats**
 - Unified scanner adapter architecture
 - Asset and exposure context
-- Vulnerability normalization
+- Vulnerability normalization and duplicate / false-positive reduction
 - STRIDE threat mapping
 - MITRE ATT&CK enrichment
+- Cross-asset attack-path correlation (network lateral movement, dependency cascade, multi-hop chains)
+- Heuristic CWE-to-compliance mapping (NIST CSF, ISO/IEC 27001, SOC 2, PCI DSS)
 - Context-aware likelihood and business-impact calculation
 - Security-control adjustment and confidence scoring
 - Risk prioritization and automated security decisions
-- Conservative attack-path correlation
 - Prioritized remediation recommendations
-- Console, JSON, HTML, and SARIF 2.1.0 reporting
-- Historical risk snapshots and posture trends
+- Console, JSON, HTML, SARIF 2.1.0, and CSV reporting
+- Historical risk snapshots, posture trends, and SQLite trend database
+- Parallel ingestion, incremental caching, and YAML configuration
+- Interactive research dashboard with dark/light theme, filter presets, and auto-refresh
 - Regression and end-to-end testing
 
 ---
@@ -186,9 +190,9 @@ Start the dashboard from the repository root. It binds to loopback only and open
 python -m streamlit run ctm_dashboard.py --server.address 127.0.0.1 --server.port 8501
 ```
 
-The Overview, Findings Explorer, Attack Paths, Threat Mappings, and Reports views use results from CTM's existing engine. By default, the dashboard analyzes the repository's `mock_inputs/` synthetic examples. To analyze an existing scanner export, choose **Scanner export**, select the matching adapter, upload the file, and select **Analyze scanner export**. Uploaded files are processed locally in a temporary file; the dashboard does not send them to a hosted service.
+The Overview, Findings Explorer, Assets, Attack Paths, Threat Mappings, Compliance, and Reports views use results from CTM's existing engine. By default, the dashboard analyzes the repository's `mock_inputs/` synthetic examples. To analyze an existing scanner export, choose **Scanner export**, select the matching adapter, upload the file, and select **Analyze scanner export**. Uploaded files are processed locally in a temporary file; the dashboard does not send them to a hosted service.
 
-The dashboard offers downloads using CTM's existing JSON, HTML, and SARIF report renderers. Risk scores and decisions are not recalculated in the UI. Attack paths are explicitly labelled candidate correlations and must not be interpreted as confirmed attack chains or proof of exploitability.
+The dashboard offers downloads using CTM's existing JSON, HTML, and SARIF report renderers plus findings and compliance CSV exports. Risk scores and decisions are not recalculated in the UI. Attack paths are explicitly labelled candidate correlations and must not be interpreted as confirmed attack chains or proof of exploitability. Compliance mappings are heuristic CWE associations and are not a formal compliance assessment.
 
 To stop the local server, press `Ctrl+C` in the terminal running Streamlit. The dashboard is optional; the `ctm` CLI and its reporting commands work without installing the dashboard extra.
 
@@ -198,12 +202,14 @@ The local dashboard uses a compact security-operations layout with:
 
 - Analyst command center for urgent actions, SLA state, verification, and candidate paths
 - Responsive, labeled risk and decision distributions that remain readable at narrow widths
-- Sticky-header-safe page title and workspace sections
-- Findings Explorer filters for risk, owner, CWE, CVE, validation status, SLA, confidence, and text search
+- Dark / light theme toggle with a dark-slate SOC color palette
+- Saved filter presets (sidebar) and optional 30-second auto-refresh
+- Findings Explorer filters for risk, decision, owner, CWE, CVE, validation status, SLA, compliance framework, confidence, and text search
 - Asset inventory with risk concentration, exposure, verification, and overdue work
 - Candidate attack-path views with explicit limitations
+- Compliance view with framework coverage, top controls, and a control-to-findings matrix
 - Session-local workflow controls for ownership, remediation status, ticket links, and exceptions
-- JSON, HTML, and SARIF report downloads
+- JSON, HTML, SARIF 2.1.0, findings CSV, and compliance CSV downloads
 
 Workflow edits remain in the active browser session and do not replace the
 server-side verification or audit trail. The dashboard processes uploaded
@@ -240,6 +246,7 @@ ctm --format sarif --output report.sarif
 JSON report payloads and SARIF output are validated before they are returned.
 Reports include decision-derived P1–P4 priorities; CWE-specific remediation
 suggestions are conditional guidance, not claims that a finding is exploitable.
+All report formats also include heuristic CWE-to-compliance control mappings.
 
 ### 8. Analyze an existing scanner export
 
@@ -263,6 +270,15 @@ ctm --scanner trivy --export path/to/trivy_results.json --format json --output t
 ctm --scanner nessus --export path/to/scan.nessus --format html --output nessus_report.html
 ```
 
+**Burp Suite, OWASP ZAP, Snyk, and OpenVAS examples**
+
+```bash
+ctm --scanner burp --export path/to/burp_issues.xml --format json
+ctm --scanner zap --export path/to/zap_report.json --format html
+ctm --scanner snyk --export path/to/snyk.json --format sarif
+ctm --scanner openvas --export path/to/openvas.xml --format console
+```
+
 Replace each example path with the location of your actual export file.
 
 Supported adapters:
@@ -270,20 +286,23 @@ Supported adapters:
 | Scanner / input | Expected export | Adapter name |
 |---|---|---|
 | Generic JSON | JSON | `generic-json` |
+| Burp Suite | XML | `burp` |
+| Nessus | `.nessus` XML | `nessus` |
 | Nmap | XML | `nmap` |
 | Nuclei | JSONL | `nuclei` |
-| Trivy | JSON | `trivy` |
+| OpenVAS / Greenbone | XML | `openvas` |
 | Qualys | XML | `qualys-xml` |
 | Qualys | CSV | `qualys-csv` |
-| Nessus | `.nessus` XML | `nessus` |
+| Snyk | JSON | `snyk` |
+| Trivy | JSON | `trivy` |
+| OWASP ZAP | JSON | `zap` |
 
-Each adapter's records are normalized into CTM findings and assets, then sent
-through the same contextual scoring, threat mapping, decision, and reporting
-pipeline. Synthetic end-to-end fixtures cover all seven adapter names, and
-versioned compatibility fixtures under
-`mock_inputs/scanner_samples/compatibility/` cover namespace and field-shape
-variations. Test representative exports from your scanner version before
-operational use.
+The adapter list is discovered dynamically from `adapters/registry.py`, so
+`ctm --help` always reflects the supported formats. Synthetic fixtures for
+every adapter live in `mock_inputs/scanner_samples/`, and versioned
+compatibility fixtures under `mock_inputs/scanner_samples/compatibility/` cover
+namespace and field-shape variations. Test representative exports from your
+scanner version before operational use.
 
 Optional CVE enrichment uses cached EPSS, CISA KEV, and NVD metadata:
 
@@ -329,6 +348,71 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
+### 13. Map findings to compliance controls
+
+CTM maps CWE identifiers to controls in **NIST CSF v1.1**, **ISO/IEC 27001:2022**,
+**SOC 2 Trust Services Criteria**, and **PCI DSS v4.0**. Mappings are attached
+to each finding (`compliance_controls`), aggregated in JSON and HTML reports,
+included in SARIF result properties, and surfaced in the dashboard's Compliance
+view and Compliance CSV download.
+
+```bash
+ctm --format json --output report.json
+python -c "import json; print(json.load(open('report.json'))['compliance'])"
+```
+
+These are heuristic CWE associations for prioritization only, not a formal
+compliance audit or certification.
+
+### 14. Reduce duplicate and false-positive noise
+
+The scanner pipeline applies conservative false-positive reduction before
+contextual scoring:
+
+- Deduplicates repeated findings on the same asset and CWE (with a path-based
+  fallback when CWE is absent)
+- Filters out low-confidence records below a configurable threshold
+- Adjusts confidence based on validation status so scanner-reported severity is
+  never treated as independent verification
+
+See `ctm/false_positives.py` for the exact rules.
+
+### 15. Scale, cache, and configure runs
+
+```bash
+# Analyze multiple scanner exports concurrently (comma-separated --export)
+ctm --parallel --scanner nuclei \
+  --export scan-a.jsonl,scan-b.jsonl --format json
+
+# Skip unchanged input directories using a content-hash cache
+ctm --incremental --input-dir mock_inputs
+
+# Persist SQLite trend snapshots across runs
+ctm --trend-db .ctm-trends.sqlite --input-dir mock_inputs
+
+# Validate export files without running analysis
+ctm --dry-run --scanner burp --export mock_inputs/scanner_samples/burp_sample.xml
+
+# Guided scanner and export selection
+ctm --interactive
+```
+
+Optional defaults can be stored in a `ctm.yaml` file in the working directory;
+command-line flags always override the config file:
+
+```yaml
+scanner: nuclei
+format: json
+enrichment:
+  enabled: false
+  cache: .ctm-enrichment.sqlite
+api:
+  host: 127.0.0.1
+  port: 8765
+incremental: false
+trend_db: .ctm-trends.sqlite
+```
+
 ---
 
 ## Architecture
@@ -356,12 +440,16 @@ python -m pytest
               └────────────┬────────────┘
                            ▼
                  STRIDE + MITRE ATT&CK
+                            ▼
+              False-Positive Reduction & Deduplication
                            ▼
                     Risk Calculation
                            ▼
                     Decision Engine
                            ▼
                 Candidate Attack Paths
+                            ▼
+               Compliance Control Mapping
                            ▼
                 Historical Risk Trends
                            ▼
@@ -427,9 +515,14 @@ CTM is intended for internal security modeling, research, and assessment priorit
 - MITRE ATT&CK enrichment
 - Decision engine
 - Scanner adapter framework
-- Generic JSON, Nmap, Nuclei, Trivy, Qualys XML, Qualys CSV, and Nessus adapters
+- Generic JSON, Burp Suite, Nessus, Nmap, Nuclei, OpenVAS, Qualys XML, Qualys CSV, Snyk, Trivy, and OWASP ZAP adapters
 - Scanner normalization and validation
 - Structured ingestion diagnostics and quality summaries
+- False-positive reduction (asset/CWE deduplication, confidence filtering, validation-aware confidence)
+- Cross-asset attack-path correlation (network lateral movement, dependency cascade, multi-hop chains)
+- Heuristic CWE-to-compliance mappings for NIST CSF, ISO/IEC 27001, SOC 2, and PCI DSS
+- Parallel ingestion, incremental caching, SQLite trend database, YAML config, `--dry-run`, and `--interactive` modes
+- Interactive dashboard with dark/light theme, saved presets, auto-refresh, compliance view, and CSV exports
 - Stable asset merging by host, IP, FQDN, MAC, and explicit identifiers
 - Opt-in cached EPSS, CISA KEV, and NVD enrichment
 - Structured, hash-chained verification evidence

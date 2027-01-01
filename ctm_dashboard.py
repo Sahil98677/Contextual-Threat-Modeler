@@ -726,6 +726,29 @@ def _theme_css(dark_mode: bool = True) -> str:
         }
         .ctm-distribution-label { font-size: .76rem; }
     }
+    /* Highlight text / search inputs */
+    [data-testid="stTextInput"] label {
+        color: #e6edf3;
+        font-weight: 500;
+    }
+    [data-testid="stTextInput"] > div > div,
+    [data-testid="stTextInput"] input {
+        background-color: #10202e !important;
+        border: 1.5px solid rgba(69, 217, 255, .55) !important;
+        border-radius: 8px !important;
+        color: #e6edf3 !important;
+        -webkit-text-fill-color: #e6edf3 !important;
+    }
+    [data-testid="stTextInput"] input::placeholder {
+        color: #8fa5b8 !important;
+        -webkit-text-fill-color: #8fa5b8 !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stTextInput"]:focus-within > div > div,
+    [data-testid="stTextInput"] input:focus {
+        border-color: #45d9ff !important;
+        box-shadow: 0 0 0 2px rgba(69, 217, 255, .25) !important;
+    }
     """
     if not dark_mode:
         # Alternate dark-slate surfaces while keeping the exact same font colors

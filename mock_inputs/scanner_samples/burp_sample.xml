@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues>
+  <issue>
+    <issueName>SQL Injection</issueName>
+    <severity>high</severity>
+    <confidence>high</confidence>
+    <issueType>SQL injection</issueType>
+    <issueBackground>SQL injection vulnerability allows attackers to manipulate database queries.</issueBackground>
+    <remediationBackground>Use parameterized queries and input validation.</remediationBackground>
+    <issueDetail>A SQL injection was found in the users endpoint allowing unauthenticated database access.</issueDetail>
+    <host>example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <path>/api/users</path>
+    <cwe>CWE-89</cwe>
+    <cve>CVE-2021-1234</cve>
+  </issue>
+  <issue>
+    <issueName>Cross-Site Scripting</issueName>
+    <severity>medium</severity>
+    <confidence>medium</confidence>
+    <issueType>XSS</issueType>
+    <issueBackground>Reflected XSS allows attackers to execute arbitrary JavaScript in victim browsers.</issueBackground>
+    <remediationBackground>Encode output and implement Content Security Policy.</remediationBackground>
+    <issueDetail>Reflected XSS found in the search parameter.</issueDetail>
+    <host>example.test</host>
+    <port>443</port>
+    <protocol>https</protocol>
+    <path>/search</path>
+    <cwe>CWE-79</cwe>
+  </issue>
+</issues>

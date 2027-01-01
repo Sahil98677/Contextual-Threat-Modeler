@@ -5,21 +5,29 @@ from pathlib import Path
 from typing import Any
 
 from .base import ScannerAdapter
+from .burp import BurpAdapter
 from .generic_json import GenericJSONAdapter
 from .nessus import NessusAdapter
 from .nmap import NmapAdapter
 from .nuclei import NucleiAdapter
+from .openvas import OpenVASAdapter
 from .qualys import QualysCSVAdapter, QualysXMLAdapter
+from .snyk import SnykAdapter
 from .trivy import TrivyAdapter
+from .zap import ZAPAdapter
 
 ADAPTERS: dict[str, type[ScannerAdapter]] = {
+    "burp": BurpAdapter,
     "generic-json": GenericJSONAdapter,
+    "nessus": NessusAdapter,
     "nmap": NmapAdapter,
     "nuclei": NucleiAdapter,
-    "trivy": TrivyAdapter,
+    "openvas": OpenVASAdapter,
     "qualys-xml": QualysXMLAdapter,
     "qualys-csv": QualysCSVAdapter,
-    "nessus": NessusAdapter,
+    "snyk": SnykAdapter,
+    "trivy": TrivyAdapter,
+    "zap": ZAPAdapter,
 }
 
 

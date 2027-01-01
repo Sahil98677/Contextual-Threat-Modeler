@@ -1,14 +1,26 @@
 ﻿import argparse
+import hashlib
+import json
 import os
 import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+from adapters.registry import list_adapters
 from ctm import __version__
 from ctm.api import serve_api
+from ctm.decision.decision_engine import risk_level
 from ctm.engine import run
 from ctm.enrichment import PublicEnrichmentProvider
+from ctm.config import apply_config_defaults, load_config
+from ctm.performance import (
+    IncrementalCache,
+    TrendDatabase,
+    hash_directory,
+    run_scanner_parallel,
+    merge_parallel_results,
+)
 from ctm.reporting.console import render_console
 from ctm.reporting.html_report import render_html
 from ctm.reporting.json_report import render_json
@@ -17,15 +29,7 @@ from ctm.reporting.workflows import build_workflow_summary
 from ctm.scanner_engine import run_scanner_with_diagnostics
 from ctm.trends import build_trend
 
-SCANNERS = (
-    "generic-json",
-    "nmap",
-    "nuclei",
-    "trivy",
-    "qualys-xml",
-    "qualys-csv",
-    "nessus",
-)
+SCANNERS = tuple(list_adapters())
 
 
 def _write_output(path: str, content: str) -> None:
@@ -109,7 +113,36 @@ def main() -> int:
             action="store_true",
             help="Disable ANSI color in console output",
         )
+        parser.add_argument(
+            "--parallel",
+            action="store_true",
+            help="Run multiple scanner exports in parallel (requires --export to accept multiple paths)",
+        )
+        parser.add_argument(
+            "--incremental",
+            action="store_true",
+            help="Use incremental cache to skip unchanged input directories",
+        )
+        parser.add_argument(
+            "--trend-db",
+            default=".ctm-trends.sqlite",
+            help="SQLite trend database path (default: .ctm-trends.sqlite)",
+        )
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Validate scanner export files without running analysis",
+        )
+        parser.add_argument(
+            "--interactive",
+            action="store_true",
+            help="Interactive mode: guided scanner and export selection",
+        )
         args = parser.parse_args()
+
+        # Apply config file defaults (command-line flags always win)
+        config = load_config()
+        apply_config_defaults(args, config)
 
         if args.export and not args.scanner:
             parser.error("--export requires --scanner")
@@ -125,23 +158,144 @@ def main() -> int:
             serve_api(host=args.api_host, port=args.api_port, api_key=args.api_key)
             return 0
 
-        ingestion = None
-        if args.export:
-            if args.enrich:
-                with PublicEnrichmentProvider(args.enrichment_cache) as enrichment:
-                    results, ingestion = run_scanner_with_diagnostics(
-                        args.scanner,
-                        args.export,
-                        enrichment,
-                    )
+        # ── Dry-run mode ─────────────────────────────────────────
+        if args.dry_run:
+            if not args.export:
+                parser.error("--dry-run requires --export")
+            from adapters.registry import get_adapter
+
+            try:
+                adapter = get_adapter(args.scanner)
+                records = adapter.parse(args.export)
+                print(f"Dry-run: {args.scanner} export at {args.export}")
+                print(f"  Records parsed: {len(records)}")
+                print(f"  Adapter: {adapter.name}")
+                print("  Dry-run complete: no analysis performed.")
+                return 0
+            except Exception as exc:  # noqa: BLE001
+                print(f"ctm: error: dry-run validation failed: {exc}", file=sys.stderr)
+                return 1
+
+        # ── Interactive mode ─────────────────────────────────────
+        if args.interactive:
+            print("CTM Interactive Mode")
+            print("=" * 40)
+            print("Available scanners:")
+            for i, scanner in enumerate(sorted(SCANNERS), 1):
+                print(f"  {i}. {scanner}")
+            try:
+                choice = input("\nSelect scanner (number or name): ").strip()
+                if choice.isdigit():
+                    idx = int(choice) - 1
+                    scanner_name = sorted(SCANNERS)[idx]
+                else:
+                    scanner_name = choice.lower()
+                adapter = get_adapter(scanner_name)
+            except (ValueError, IndexError, KeyError) as exc:
+                print(f"ctm: error: invalid scanner selection: {exc}", file=sys.stderr)
+                return 1
+
+            export_path = input("Enter path to scanner export: ").strip()
+            if not Path(export_path).exists():
+                print(f"ctm: error: file not found: {export_path}", file=sys.stderr)
+                return 1
+
+            args.scanner = scanner_name
+            args.export = export_path
+            if not args.format:
+                args.format = "console"
+
+        # ── Incremental cache check ──────────────────────────────
+        cache = None
+        input_hash = None
+        if args.incremental and not args.export:
+            cache = IncrementalCache()
+            input_hash = hash_directory(Path(args.input_dir))
+            cached = cache.get(args.input_dir)
+            if cached is not None and cached[0] == input_hash:
+                # Deserialize cached findings back into Finding objects
+                from ctm.models import Finding
+
+                results = [Finding(**item) for item in cached[1]]
+                ingestion = {
+                    "incremental": True,
+                    "cache_hit": True,
+                    "records_analyzed": len(results),
+                }
             else:
-                results, ingestion = run_scanner_with_diagnostics(args.scanner, args.export)
+                ingestion = {"incremental": True, "cache_hit": False}
+                results = run(args.input_dir)
+        elif args.export:
+            if args.parallel:
+                # Support multiple --export values (comma-separated)
+                export_paths = [p.strip() for p in args.export.split(",")]
+                scanner_exports = [(args.scanner, p) for p in export_paths]
+                enrichment_provider = None
+                if args.enrich:
+                    enrichment_provider = PublicEnrichmentProvider(
+                        args.enrichment_cache
+                    )
+                def _progress(done: int, total: int) -> None:
+                    pct = done / total * 100
+                    bar = "#" * int(pct // 5) + "-" * (20 - int(pct // 5))
+                    print(
+                        f"\r  Progress: [{bar}] {pct:.0f}% ({done}/{total})",
+                        end="",
+                        flush=True,
+                    )
+
+                print(f"\n  Running {len(scanner_exports)} scanner(s) in parallel...")
+                parallel_results = run_scanner_parallel(
+                    scanner_exports,
+                    enrichment=enrichment_provider,
+                    progress_callback=_progress,
+                )
+                print()  # Newline after progress bar
+                if enrichment_provider is not None:
+                    enrichment_provider.close()
+                results, ingestion = merge_parallel_results(parallel_results)
+            else:
+                if args.enrich:
+                    with PublicEnrichmentProvider(args.enrichment_cache) as enrichment:
+                        results, ingestion = run_scanner_with_diagnostics(
+                            args.scanner,
+                            args.export,
+                            enrichment,
+                        )
+                else:
+                    results, ingestion = run_scanner_with_diagnostics(
+                        args.scanner, args.export
+                    )
         else:
             results = run(args.input_dir)
 
-        trend = None
+        # ── Save to incremental cache ────────────────────────────
+        if cache is not None and not ingestion.get("cache_hit", False):
+            cache.set(
+                args.input_dir,
+                input_hash,
+                [finding.to_dict() for finding in results],
+            )
+
+        # ── Trend database ───────────────────────────────────────
+        trend_db = TrendDatabase(args.trend_db)
+        snapshot_id = trend_db.save_snapshot(results, input_hash=input_hash)
+        history = trend_db.get_history(limit=2)
+        trend_info = {
+            "status": "baseline" if len(history) < 2 else "comparing",
+            "available": len(history) >= 2,
+            "snapshot_id": snapshot_id,
+        }
+        if len(history) >= 2:
+            trend_info["average_score_delta"] = round(
+                history[0]["average_score"] - history[1]["average_score"], 1
+            )
+            trend_info["previous_timestamp"] = history[1]["run_at"]
+
         if args.history_dir:
             _, trend, _ = build_trend(results, args.history_dir)
+        else:
+            trend = trend_info
 
         workflows = build_workflow_summary(
             results,

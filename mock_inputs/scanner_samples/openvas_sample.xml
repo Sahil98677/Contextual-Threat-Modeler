@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<get_tasks_response>
+  <task>
+    <name>Internal Scan</name>
+    <results>
+      <result>
+        <name>SSL Certificate Expired</name>
+        <severity>medium</severity>
+        <cvss_base>5.3</cvss_base>
+        <description>The SSL certificate on this host has expired.</description>
+        <host>192.168.1.50</host>
+        <port>443/tcp</port>
+        <nvt>
+          <oid>1.3.6.1.4.1.25623.1.0.12345</oid>
+          <cve>CVE-2021-9999</cve>
+        </nvt>
+      </result>
+      <result>
+        <name>SSH Weak Cipher</name>
+        <severity>low</severity>
+        <cvss_base>2.6</cvss_base>
+        <description>The SSH server supports weak ciphers.</description>
+        <host>192.168.1.50</host>
+        <port>22/tcp</port>
+        <nvt>
+          <oid>1.3.6.1.4.1.25623.1.0.67890</oid>
+        </nvt>
+      </result>
+    </results>
+  </task>
+</get_tasks_response>

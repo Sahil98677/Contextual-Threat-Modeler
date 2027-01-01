@@ -4,37 +4,49 @@ from pathlib import Path
 import pytest
 
 from adapters.base import ScannerAdapter
+from adapters.burp import BurpAdapter
 from adapters.generic_json import GenericJSONAdapter
 from adapters.nessus import NessusAdapter
 from adapters.nmap import NmapAdapter
 from adapters.nuclei import NucleiAdapter
+from adapters.openvas import OpenVASAdapter
 from adapters.qualys import QualysCSVAdapter, QualysXMLAdapter
 from adapters.registry import get_adapter, list_adapters, parse_export_with_diagnostics
+from adapters.snyk import SnykAdapter
 from adapters.trivy import TrivyAdapter
+from adapters.zap import ZAPAdapter
 
 
 def test_all_adapters_implement_contract():
     adapters = [
+        BurpAdapter(),
         GenericJSONAdapter(),
         NmapAdapter(),
         NucleiAdapter(),
-        TrivyAdapter(),
+        OpenVASAdapter(),
         QualysXMLAdapter(),
         QualysCSVAdapter(),
         NessusAdapter(),
+        SnykAdapter(),
+        TrivyAdapter(),
+        ZAPAdapter(),
     ]
     assert all(isinstance(adapter, ScannerAdapter) for adapter in adapters)
 
 
 def test_registry_contains_all_adapters():
     assert list_adapters() == [
+        "burp",
         "generic-json",
         "nessus",
         "nmap",
         "nuclei",
+        "openvas",
         "qualys-csv",
         "qualys-xml",
+        "snyk",
         "trivy",
+        "zap",
     ]
 
 

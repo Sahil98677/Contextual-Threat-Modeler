@@ -1,0 +1,37 @@
+{
+  "ok": true,
+  "vulnerabilities": [
+    {
+      "id": "npm:lodash:2021-1234",
+      "title": "Prototype Pollution in lodash",
+      "severity": "high",
+      "packageName": "lodash",
+      "packageManager": "npm",
+      "version": "4.17.20",
+      "identifiers": {
+        "CVE": ["CVE-2021-23337"],
+        "CWE": ["CWE-1321"]
+      },
+      "cvssScore": 7.5,
+      "description": "Affected versions of lodash are vulnerable to Prototype Pollution.",
+      "isPatchable": true,
+      "language": "javascript"
+    },
+    {
+      "id": "npm:express:2021-5678",
+      "title": "Open Redirect in express",
+      "severity": "medium",
+      "packageName": "express",
+      "packageManager": "npm",
+      "version": "4.17.1",
+      "identifiers": {
+        "CVE": [],
+        "CWE": ["CWE-601"]
+      },
+      "cvssScore": 5.3,
+      "description": "Open redirect vulnerability in express route handling.",
+      "isPatchable": true,
+      "language": "javascript"
+    }
+  ]
+}

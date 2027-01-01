@@ -1,0 +1,40 @@
+{
+  "site": [
+    {
+      "@host": "example.test",
+      "@port": "443",
+      "alert": [
+        {
+          "@name": "SQL Injection",
+          "@risk": "high",
+          "@confidence": "high",
+          "@cweid": "89",
+          "@wascid": "19",
+          "@pluginid": "40018",
+          "@description": "SQL injection vulnerability in the login form allows database manipulation.",
+          "@solution": "Use parameterized queries.",
+          "instances": [
+            {
+              "@uri": "https://example.test/login?user=test"
+            }
+          ]
+        },
+        {
+          "@name": "Insecure Cookie",
+          "@risk": "low",
+          "@confidence": "medium",
+          "@cweid": "614",
+          "@wascid": "13",
+          "@pluginid": "10014",
+          "@description": "Cookie does not have the Secure flag set.",
+          "@solution": "Set the Secure flag on all cookies.",
+          "instances": [
+            {
+              "@uri": "https://example.test/"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

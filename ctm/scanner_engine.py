@@ -12,6 +12,8 @@ from .enrichment import PublicEnrichmentProvider
 from .models import Finding
 from .scanner import normalize_scanner_records
 from .scoring.risk import calculate_risk
+from .compliance import enrich_finding_with_compliance
+from .false_positives import reduce_false_positives
 from .threat.attack_paths import build_correlated_attack_paths
 from .threat.mapping import apply_threat_mappings
 
@@ -70,6 +72,7 @@ def analyze_scanner_records(
         )
 
         apply_threat_mappings(finding)
+        enrich_finding_with_compliance(finding)
 
         cves = [
             cve.strip()
@@ -82,6 +85,10 @@ def analyze_scanner_records(
         calculate_risk(finding, asset)
         finding.decision = decide(finding.score, finding.confidence)
         results.append(finding)
+
+    # False positive reduction: confidence adjustment, deduplication, filtering
+    fp_result = reduce_false_positives(results, min_confidence=0.0, enable_dedup=True)
+    results = fp_result["findings"]
 
     correlated_paths = build_correlated_attack_paths(results, assets)
     by_finding: dict[str, list[dict[str, Any]]] = {

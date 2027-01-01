@@ -5,6 +5,7 @@ from .decision.decision_engine import decide
 from .ingestion import load_inputs, normalize
 from .models import Finding
 from .scoring.risk import calculate_risk
+from .compliance import enrich_finding_with_compliance
 from .threat.attack_paths import build_correlated_attack_paths
 from .threat.mapping import apply_threat_mappings
 
@@ -17,6 +18,7 @@ def run(input_dir: str = "mock_inputs"):
         finding = Finding(**raw)
         asset = assets.get(finding.asset_id, build_asset({"id": finding.asset_id, "name": finding.asset_id}))
         apply_threat_mappings(finding)
+        enrich_finding_with_compliance(finding)
         calculate_risk(finding, asset)
         finding.decision = decide(finding.score, finding.confidence)
         results.append(finding)

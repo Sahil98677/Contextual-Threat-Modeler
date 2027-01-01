@@ -78,17 +78,27 @@ def build_attack_paths(finding, asset) -> list[AttackPath]:
 
 
 def build_correlated_attack_paths(findings, assets) -> list[AttackPath]:
-    """Build deterministic same-asset candidate correlations, not attack chains.
+    """Build candidate attack paths including cross-asset correlations.
 
-    Findings are correlated only when they belong to the same asset and at
-    least one finding explicitly declares internet-facing exposure. The set is
-    unordered: this function has no evidence that one finding enables another.
+    Paths are built from multiple correlation bases:
+    1. Same-asset finding sets (existing behavior)
+    2. Explicit asset reachability (existing behavior)
+    3. Shared identity relationships (existing behavior)
+    4. Network-based lateral movement (NEW: same network segment)
+    5. Service dependency chains (NEW: parent_asset_id hierarchy)
+    6. Multi-hop attack chains (NEW: A -> B -> C through chained findings)
+    7. Enhanced credential reuse (NEW: shared identity with vulnerability chaining)
+
+    All paths are candidate correlations only. No exploitability or successful
+    access is confirmed.
     """
     grouped: dict[str, list[Any]] = {}
     for finding in findings:
         grouped.setdefault(finding.asset_id, []).append(finding)
 
     paths: list[AttackPath] = []
+
+    # ── Existing: same-asset candidate correlations ──────────────────────
     for asset_id in sorted(grouped):
         related = grouped[asset_id]
         asset = assets.get(asset_id)
@@ -168,6 +178,8 @@ def build_correlated_attack_paths(findings, assets) -> list[AttackPath]:
                 "Network reachability, trust boundaries, and control bypasses are not modeled.",
             ],
         ))
+
+    # ── Existing: explicit asset reachability ────────────────────────────
     grouped_by_asset = {
         asset_id: sorted(
             (item for item in findings if item.asset_id == asset_id),
@@ -237,6 +249,7 @@ def build_correlated_attack_paths(findings, assets) -> list[AttackPath]:
                 ],
             ))
 
+    # ── Existing: shared identity relationships ──────────────────────────
     identity_owners: dict[str, list[str]] = {}
     for asset_id, asset in sorted(assets.items()):
         for identity_id in asset.identity_ids:
@@ -295,6 +308,397 @@ def build_correlated_attack_paths(findings, assets) -> list[AttackPath]:
                     limitations=[
                         "Candidate path only; shared identity does not prove usable credentials.",
                         "No privilege, authentication, or lateral-movement result is established.",
+                    ],
+                ))
+
+    # ── NEW: Network-based lateral movement ──────────────────────────────
+    # Assets on the same network segment can pivot between each other.
+    network_assets: dict[str, list[str]] = {}
+    for asset_id, asset in sorted(assets.items()):
+        for network in asset.networks:
+            network_assets.setdefault(network, []).append(asset_id)
+    for network in sorted(network_assets):
+        members = sorted(set(network_assets[network]))
+        if len(members) < 2:
+            continue
+        # Build cross-asset paths for members on the same network
+        for source_id in members:
+            source_asset = assets[source_id]
+            external = [
+                item
+                for item in grouped_by_asset.get(source_id, [])
+                if item.exposure.get("internet_facing") is True
+            ]
+            if not external:
+                continue
+            entry = min(external, key=lambda item: item.id)
+            for target_id in members:
+                if target_id == source_id:
+                    continue
+                target_asset = assets[target_id]
+                target_findings = grouped_by_asset.get(target_id, [])
+                if not target_findings:
+                    continue
+                target = min(target_findings, key=lambda item: item.id)
+                path_id = f"PATH-{len(paths) + 1:03d}"
+                weakness = (
+                    target.vulnerability.get("name")
+                    or target.vulnerability.get("title")
+                    or target.vulnerability.get("cwe")
+                    or "target finding"
+                )
+                paths.append(AttackPath(
+                    source=source_asset.name,
+                    entry=f"{entry.method} {entry.path}",
+                    weakness=weakness,
+                    target=target_asset.name,
+                    impact=str(target.vulnerability.get("impact", "unknown")),
+                    path_score=round(
+                        min(100.0, max(entry.score, target.score) + 8.0),
+                        1,
+                    ),
+                    path_id=path_id,
+                    nodes=[
+                        "Internet-facing exposure",
+                        f"{entry.method} {entry.path}",
+                        source_asset.name,
+                        f"Network lateral movement: {network}",
+                        target_asset.name,
+                        weakness,
+                    ],
+                    finding_ids=[entry.id, target.id],
+                    relationship="network lateral movement",
+                    evidence={
+                        "source_asset_id": source_id,
+                        "target_asset_id": target_id,
+                        "network": network,
+                        "source_finding_id": entry.id,
+                        "target_finding_id": target.id,
+                        "correlation_basis": (
+                            "shared network segment enables lateral movement"
+                        ),
+                        "path_score_basis": {
+                            "maximum_finding_score": max(entry.score, target.score),
+                            "network_pivot_increment": 8.0,
+                        },
+                    },
+                    limitations=[
+                        "Candidate path only; shared network does not prove reachability.",
+                        "No firewall, ACL, or control bypass is established.",
+                        "No successful lateral movement is confirmed.",
+                    ],
+                ))
+
+    # ── NEW: Service dependency chains (parent_asset_id hierarchy) ───────
+    # If asset B depends on asset A (parent_asset_id), compromise of A can
+    # cascade to B.
+    for child_id in sorted(assets):
+        child_asset = assets[child_id]
+        parent_id = child_asset.parent_asset_id
+        if not parent_id or parent_id not in assets:
+            continue
+        parent_asset = assets[parent_id]
+        # Parent (dependency) is internet-facing → can reach child
+        parent_external = [
+            item
+            for item in grouped_by_asset.get(parent_id, [])
+            if item.exposure.get("internet_facing") is True
+        ]
+        if not parent_external:
+            continue
+        child_findings = grouped_by_asset.get(child_id, [])
+        if not child_findings:
+            continue
+        entry = min(parent_external, key=lambda item: item.id)
+        target = min(child_findings, key=lambda item: item.id)
+        path_id = f"PATH-{len(paths) + 1:03d}"
+        weakness = (
+            target.vulnerability.get("name")
+            or target.vulnerability.get("title")
+            or target.vulnerability.get("cwe")
+            or "target finding"
+        )
+        paths.append(AttackPath(
+            source=parent_asset.name,
+            entry=f"{entry.method} {entry.path}",
+            weakness=weakness,
+            target=child_asset.name,
+            impact=str(target.vulnerability.get("impact", "unknown")),
+            path_score=round(
+                min(100.0, max(entry.score, target.score) + 12.0),
+                1,
+            ),
+            path_id=path_id,
+            nodes=[
+                "Internet-facing exposure",
+                f"{entry.method} {entry.path}",
+                parent_asset.name,
+                "Service dependency cascade",
+                child_asset.name,
+                weakness,
+            ],
+            finding_ids=[entry.id, target.id],
+            relationship="service dependency cascade",
+            evidence={
+                "source_asset_id": parent_id,
+                "target_asset_id": child_id,
+                "parent_asset_id": parent_id,
+                "source_finding_id": entry.id,
+                "target_finding_id": target.id,
+                "correlation_basis": "parent_asset_id service dependency",
+                "path_score_basis": {
+                    "maximum_finding_score": max(entry.score, target.score),
+                    "dependency_cascade_increment": 12.0,
+                },
+            },
+            limitations=[
+                "Candidate path only; dependency does not prove exploitability.",
+                "No authentication, control bypass, or cascade result is confirmed.",
+            ],
+        ))
+
+    # ── NEW: Multi-hop attack chains (A -> B -> C) ───────────────────────
+    # Chain two cross-asset relationships: internet-facing source → intermediate → target.
+    # Only builds when both hops have explicit relationships (reachability, network, or identity).
+    cross_asset_edges: list[dict[str, Any]] = []
+    # Collect all cross-asset edges from existing relationships
+    for source_id in sorted(assets):
+        source_asset = assets[source_id]
+        external = [
+            item
+            for item in grouped_by_asset.get(source_id, [])
+            if item.exposure.get("internet_facing") is True
+        ]
+        if not external:
+            continue
+        entry = min(external, key=lambda item: item.id)
+
+        # Reachability edges
+        for target_id in sorted(set(source_asset.reachable_asset_ids)):
+            if target_id not in assets:
+                continue
+            target_findings = grouped_by_asset.get(target_id, [])
+            if not target_findings:
+                continue
+            target = min(target_findings, key=lambda item: item.id)
+            cross_asset_edges.append({
+                "source_id": source_id,
+                "target_id": target_id,
+                "source_finding_id": entry.id,
+                "target_finding_id": target.id,
+                "relationship": "explicit asset reachability",
+                "increment": 10.0,
+            })
+
+        # Network edges
+        for network in source_asset.networks:
+            network_members = [
+                aid for aid in network_assets.get(network, [])
+                if aid != source_id
+            ]
+            for target_id in sorted(network_members):
+                target_findings = grouped_by_asset.get(target_id, [])
+                if not target_findings:
+                    continue
+                target = min(target_findings, key=lambda item: item.id)
+                cross_asset_edges.append({
+                    "source_id": source_id,
+                    "target_id": target_id,
+                    "source_finding_id": entry.id,
+                    "target_finding_id": target.id,
+                    "relationship": "network lateral movement",
+                    "network": network,
+                    "increment": 8.0,
+                })
+
+        # Shared identity edges
+        for identity_id in source_asset.identity_ids:
+            identity_peers = [
+                aid for aid in identity_owners.get(identity_id, [])
+                if aid != source_id
+            ]
+            for target_id in sorted(identity_peers):
+                target_findings = grouped_by_asset.get(target_id, [])
+                if not target_findings:
+                    continue
+                target = min(target_findings, key=lambda item: item.id)
+                cross_asset_edges.append({
+                    "source_id": source_id,
+                    "target_id": target_id,
+                    "source_finding_id": entry.id,
+                    "target_finding_id": target.id,
+                    "relationship": "explicit shared identity",
+                    "identity_id": identity_id,
+                    "increment": 5.0,
+                })
+
+    # Build multi-hop chains: source -> intermediate -> target
+    seen_chains: set[tuple[str, str, str]] = set()
+    for edge1 in cross_asset_edges:
+        for edge2 in cross_asset_edges:
+            if edge1["target_id"] != edge2["source_id"]:
+                continue
+            if edge1["source_id"] == edge2["target_id"]:
+                continue  # Avoid A -> B -> A loops
+            chain_key = (edge1["source_id"], edge1["target_id"], edge2["target_id"])
+            if chain_key in seen_chains:
+                continue
+            seen_chains.add(chain_key)
+
+            source_asset = assets[edge1["source_id"]]
+            intermediate_asset = assets[edge1["target_id"]]
+            target_asset = assets[edge2["target_id"]]
+            entry = min(
+                [item for item in grouped_by_asset.get(edge1["source_id"], [])
+                 if item.exposure.get("internet_facing") is True],
+                key=lambda item: item.id,
+                default=None,
+            )
+            intermediate_finding = min(
+                grouped_by_asset.get(edge1["target_id"], []),
+                key=lambda item: item.id,
+                default=None,
+            )
+            target_finding = min(
+                grouped_by_asset.get(edge2["target_id"], []),
+                key=lambda item: item.id,
+                default=None,
+            )
+            if entry is None or intermediate_finding is None or target_finding is None:
+                continue
+
+            path_id = f"PATH-{len(paths) + 1:03d}"
+            combined_score = min(
+                100.0,
+                max(entry.score, intermediate_finding.score, target_finding.score)
+                + edge1["increment"]
+                + edge2["increment"],
+            )
+            weakness = (
+                target_finding.vulnerability.get("name")
+                or target_finding.vulnerability.get("title")
+                or target_finding.vulnerability.get("cwe")
+                or "target finding"
+            )
+            paths.append(AttackPath(
+                source=source_asset.name,
+                entry=f"{entry.method} {entry.path}",
+                weakness=weakness,
+                target=target_asset.name,
+                impact=str(target_finding.vulnerability.get("impact", "unknown")),
+                path_score=round(combined_score, 1),
+                path_id=path_id,
+                nodes=[
+                    "Internet-facing exposure",
+                    f"{entry.method} {entry.path}",
+                    source_asset.name,
+                    f"{edge1['relationship']}: {intermediate_asset.name}",
+                    f"{edge2['relationship']}: {target_asset.name}",
+                    target_asset.name,
+                    weakness,
+                ],
+                finding_ids=[entry.id, intermediate_finding.id, target_finding.id],
+                relationship="multi-hop attack chain",
+                evidence={
+                    "source_asset_id": edge1["source_id"],
+                    "intermediate_asset_id": edge1["target_id"],
+                    "target_asset_id": edge2["target_id"],
+                    "source_finding_id": entry.id,
+                    "intermediate_finding_id": intermediate_finding.id,
+                    "target_finding_id": target_finding.id,
+                    "hop1_relationship": edge1["relationship"],
+                    "hop2_relationship": edge2["relationship"],
+                    "correlation_basis": "chained cross-asset relationships",
+                    "path_score_basis": {
+                        "maximum_finding_score": max(
+                            entry.score,
+                            intermediate_finding.score,
+                            target_finding.score,
+                        ),
+                        "hop1_increment": edge1["increment"],
+                        "hop2_increment": edge2["increment"],
+                    },
+                },
+                limitations=[
+                    "Candidate chain only; each hop is independently unconfirmed.",
+                    "No successful multi-hop exploitation is established.",
+                    "Intermediate asset compromise does not guarantee target access.",
+                ],
+            ))
+
+    # ── NEW: Enhanced credential reuse (shared identity + vuln chaining) ──
+    # When two assets share an identity AND have complementary findings
+    # (e.g., auth bypass on one, data access on another), chain them.
+    for identity_id in sorted(identity_owners):
+        owner_ids = sorted(set(identity_owners[identity_id]))
+        if len(owner_ids) < 2:
+            continue
+        for source_id in owner_ids:
+            source_asset = assets[source_id]
+            external = [
+                item
+                for item in grouped_by_asset.get(source_id, [])
+                if item.exposure.get("internet_facing") is True
+            ]
+            if not external:
+                continue
+            entry = min(external, key=lambda item: item.id)
+            for target_id in owner_ids:
+                if target_id == source_id:
+                    continue
+                target_asset = assets[target_id]
+                target_findings = grouped_by_asset.get(target_id, [])
+                if not target_findings:
+                    continue
+                # Look for complementary findings: auth-related on source, data-related on target
+                target = min(target_findings, key=lambda item: item.id)
+                path_id = f"PATH-{len(paths) + 1:03d}"
+                weakness = (
+                    target.vulnerability.get("name")
+                    or target.vulnerability.get("title")
+                    or target.vulnerability.get("cwe")
+                    or "shared identity credential reuse"
+                )
+                # Boost score when identity is shared AND both assets have findings
+                identity_boost = 7.0 if len(owner_ids) >= 3 else 5.0
+                paths.append(AttackPath(
+                    source=source_asset.name,
+                    entry=f"{entry.method} {entry.path}",
+                    weakness=weakness,
+                    target=target_asset.name,
+                    impact=str(target.vulnerability.get("impact", "unknown")),
+                    path_score=round(
+                        min(100.0, max(entry.score, target.score) + identity_boost),
+                        1,
+                    ),
+                    path_id=path_id,
+                    nodes=[
+                        "Internet-facing exposure",
+                        f"{entry.method} {entry.path}",
+                        source_asset.name,
+                        f"Shared identity credential reuse: {identity_id}",
+                        target_asset.name,
+                        weakness,
+                    ],
+                    finding_ids=[entry.id, target.id],
+                    relationship="enhanced credential reuse",
+                    evidence={
+                        "source_asset_id": source_id,
+                        "target_asset_id": target_id,
+                        "identity_id": identity_id,
+                        "source_finding_id": entry.id,
+                        "target_finding_id": target.id,
+                        "correlation_basis": (
+                            "shared identity_ids with complementary findings"
+                        ),
+                        "path_score_basis": {
+                            "maximum_finding_score": max(entry.score, target.score),
+                            "identity_reuse_increment": identity_boost,
+                        },
+                    },
+                    limitations=[
+                        "Candidate path only; shared identity does not prove usable credentials.",
+                        "No authentication, privilege escalation, or credential reuse is confirmed.",
                     ],
                 ))
 

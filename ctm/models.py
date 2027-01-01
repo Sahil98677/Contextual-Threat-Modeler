@@ -37,6 +37,7 @@ class Finding:
     threats: list[str] = field(default_factory=list)
     attack_techniques: list[str] = field(default_factory=list)
     attack_paths: list[dict[str, Any]] = field(default_factory=list)
+    compliance_controls: list[dict[str, str]] = field(default_factory=list)
     score: float = 0.0
     confidence: float = 0.0
     likelihood: float = 0.0

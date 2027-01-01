@@ -22,6 +22,10 @@ build/
 # CTM local history
 .ctm-history/
 
+# CTM generated trend database
+.ctm-trends.sqlite
+*.sqlite
+
 # Local editor / OS files
 .vscode/
 .idea/

@@ -27,7 +27,19 @@ from ctm.reporting.workflows import apply_remediation_exception, build_workflow_
 from ctm.scanner_engine import run_scanner
 from ctm.verification import has_controlled_verification
 
-SCANNERS = ("generic-json", "nmap", "nuclei", "trivy", "qualys-xml", "qualys-csv", "nessus")
+SCANNERS = (
+    "burp",
+    "generic-json",
+    "nessus",
+    "nmap",
+    "nuclei",
+    "openvas",
+    "qualys-csv",
+    "qualys-xml",
+    "snyk",
+    "trivy",
+    "zap",
+)
 
 
 RISK_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -339,34 +351,89 @@ def update_finding_workflow(
 
 
 
-def _theme_css() -> str:
+def _theme_css(dark_mode: bool = True) -> str:
     """Return the CTM security operations visual system."""
-    return """
+    if dark_mode:
+        values = {
+            "CTM_BG": "#081018",
+            "CTM_PANEL": "#0d1722",
+            "CTM_PANEL_2": "#111e2b",
+            "CTM_BORDER": "#345064",
+            "CTM_BORDER_STRONG": "#45d9ff",
+            "CTM_TEXT": "#ffffff",
+            "CTM_MUTED": "#cbd5e1",
+            "CTM_CYAN": "#45d9ff",
+            "CTM_CYAN_SOFT": "rgba(69, 217, 255, .15)",
+            "CTM_AMBER": "#ffbd55",
+            "CTM_RED": "#ff6b6b",
+            "CTM_GREEN": "#69d5a4",
+            "CTM_SHADOW": "0 18px 50px rgba(0, 0, 0, .4)",
+            "CTM_HEADER_BG": "#0d1722",
+            "CTM_HEADER_BORDER": "#345064",
+            "CTM_SIDEBAR_BG": "#0d1722",
+            "CTM_SIDEBAR_TEXT": "#e6edf3",
+            "CTM_RADIO_CHECKED_BG": "var(--ctm-cyan-soft)",
+            "CTM_RADIO_CHECKED_BORDER": "#45d9ff",
+            "CTM_KPI_AFTER_BORDER": "rgba(69, 217, 255, .25)",
+            "CTM_PANEL_GRADIENT": "linear-gradient(145deg, #0d1722, #081018)",
+            "CTM_APP_GRADIENT": (
+                "linear-gradient(180deg, #081018 0%, #0d1722 52%, #111e2b 100%)"
+            ),
+        }
+    else:
+        # Light mode = professional dark-slate (like a SOC dashboard), NOT bright white
+        values = {
+            "CTM_BG": "#0f172a",
+            "CTM_PANEL": "#1e293b",
+            "CTM_PANEL_2": "#334155",
+            "CTM_BORDER": "#475569",
+            "CTM_BORDER_STRONG": "#22d3ee",
+            "CTM_TEXT": "#f8fafc",
+            "CTM_MUTED": "#94a3b8",
+            "CTM_CYAN": "#22d3ee",
+            "CTM_CYAN_SOFT": "rgba(34, 211, 238, .15)",
+            "CTM_AMBER": "#fbbf24",
+            "CTM_RED": "#ef4444",
+            "CTM_GREEN": "#22c55e",
+            "CTM_SHADOW": "0 4px 20px rgba(0, 0, 0, .4)",
+            "CTM_HEADER_BG": "#1e293b",
+            "CTM_HEADER_BORDER": "#475569",
+            "CTM_SIDEBAR_BG": "#1e293b",
+            "CTM_SIDEBAR_TEXT": "#cbd5e1",
+            "CTM_RADIO_CHECKED_BG": "var(--ctm-cyan-soft)",
+            "CTM_RADIO_CHECKED_BORDER": "rgba(34, 211, 238, .4)",
+            "CTM_KPI_AFTER_BORDER": "rgba(34, 211, 238, .15)",
+            "CTM_PANEL_GRADIENT": "linear-gradient(145deg, #1e293b, #0f172a)",
+            "CTM_APP_GRADIENT": (
+                "radial-gradient(circle at 86% 0%, rgba(34, 211, 238, .06), transparent 28%), "
+                "linear-gradient(180deg, #0f172a 0%, #1e293b 100%)"
+            ),
+        }
+
+    css = """
     :root {
-        --ctm-bg: #081018;
-        --ctm-panel: #0d1722;
-        --ctm-panel-2: #111e2b;
-        --ctm-border: #233445;
-        --ctm-border-strong: #345064;
-        --ctm-text: #e6edf3;
-        --ctm-muted: #8fa5b8;
-        --ctm-cyan: #45d9ff;
-        --ctm-cyan-soft: rgba(69, 217, 255, .10);
-        --ctm-amber: #ffbd55;
-        --ctm-red: #ff6b6b;
-        --ctm-green: #69d5a4;
-        --ctm-shadow: 0 18px 50px rgba(0, 0, 0, .28);
+        --ctm-bg: __CTM_BG__;
+        --ctm-panel: __CTM_PANEL__;
+        --ctm-panel-2: __CTM_PANEL_2__;
+        --ctm-border: __CTM_BORDER__;
+        --ctm-border-strong: __CTM_BORDER_STRONG__;
+        --ctm-text: __CTM_TEXT__;
+        --ctm-muted: __CTM_MUTED__;
+        --ctm-cyan: __CTM_CYAN__;
+        --ctm-cyan-soft: __CTM_CYAN_SOFT__;
+        --ctm-amber: __CTM_AMBER__;
+        --ctm-red: __CTM_RED__;
+        --ctm-green: __CTM_GREEN__;
+        --ctm-shadow: __CTM_SHADOW__;
     }
     .stApp {
-        background:
-            radial-gradient(circle at 86% 0%, rgba(69, 217, 255, .08), transparent 28%),
-            linear-gradient(180deg, #081018 0%, #071019 52%, #050b11 100%) !important;
+        background: __CTM_APP_GRADIENT__ !important;
         color: var(--ctm-text);
         font-family: Inter, Aptos, "Segoe UI", sans-serif;
     }
     [data-testid="stHeader"] {
-        background: rgba(8, 16, 24, .78) !important;
-        border-bottom: 1px solid rgba(52, 80, 100, .45);
+        background: __CTM_HEADER_BG__ !important;
+        border-bottom: 1px solid __CTM_HEADER_BORDER__;
         backdrop-filter: blur(18px);
     }
     [data-testid="stAppViewContainer"] .main,
@@ -374,12 +441,12 @@ def _theme_css() -> str:
         padding-top: 3.25rem !important;
     }
     [data-testid="stSidebar"] {
-        background: rgba(7, 14, 21, .94) !important;
+        background: __CTM_SIDEBAR_BG__ !important;
         border-right: 1px solid var(--ctm-border);
     }
     [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
     [data-testid="stSidebar"] label {
-        color: #b8c8d6;
+        color: __CTM_SIDEBAR_TEXT__;
     }
     [data-testid="stSidebar"] h2 {
         color: var(--ctm-text);
@@ -389,7 +456,7 @@ def _theme_css() -> str:
         color: var(--ctm-cyan);
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: .68rem;
-        font-weight: 800;
+        font-weight: 500;
         letter-spacing: .12em;
         text-transform: uppercase;
     }
@@ -403,8 +470,8 @@ def _theme_css() -> str:
         transition: border-color .18s ease, background .18s ease;
     }
     [data-testid="stSidebar"] [role="radio"]:has(input:checked) {
-        background: var(--ctm-cyan-soft);
-        border-color: rgba(69, 217, 255, .34);
+        background: __CTM_RADIO_CHECKED_BG__;
+        border-color: __CTM_RADIO_CHECKED_BORDER__;
     }
     .block-container {
         max-width: 1480px;
@@ -487,7 +554,7 @@ def _theme_css() -> str:
         inset: auto -25px -44px auto;
         width: 100px;
         height: 100px;
-        border: 1px solid rgba(69, 217, 255, .16);
+        border: 1px solid __CTM_KPI_AFTER_BORDER__;
         border-radius: 50%;
     }
     .ctm-kpi-label {
@@ -508,7 +575,7 @@ def _theme_css() -> str:
     .ctm-kpi-accent .ctm-kpi-value { color: var(--ctm-cyan); }
     .ctm-kpi-alert .ctm-kpi-value { color: var(--ctm-amber); }
     .ctm-panel {
-        background: linear-gradient(145deg, rgba(17, 30, 43, .96), rgba(13, 23, 34, .96));
+        background: __CTM_PANEL_GRADIENT__;
         border: 1px solid var(--ctm-border);
         border-radius: 14px;
         padding: 18px;
@@ -714,7 +781,159 @@ def _theme_css() -> str:
         }
         .ctm-distribution-label { font-size: .76rem; }
     }
+    /* ── Visibility Enhancements ── */
+    .stApp, .stApp * {
+        font-size: 1rem !important;
+    }
+    h1, h2, h3, h4 {
+        font-weight: 700 !important;
+        color: var(--ctm-text) !important;
+    }
+    .stMarkdown, .stMarkdown p, .stMarkdown div {
+        color: var(--ctm-text) !important;
+        font-size: 1rem !important;
+    }
+    .stMetricLabel, .stMetricDelta, .stMetricValue {
+        color: var(--ctm-text) !important;
+        font-weight: 600 !important;
+    }
+    .stMetricValue {
+        font-size: 1.5rem !important;
+    }
+    [data-testid="stMetric"] {
+        background: linear-gradient(145deg, var(--ctm-panel-2), var(--ctm-panel)) !important;
+        border: 2px solid var(--ctm-border) !important;
+        padding: 20px !important;
+    }
+    .stButton > button, .stDownloadButton > button {
+        font-size: 1rem !important;
+        font-weight: 600 !important;
+        padding: 10px 20px !important;
+        border: 2px solid var(--ctm-border-strong) !important;
+        background: var(--ctm-panel-2) !important;
+        color: var(--ctm-text) !important;
+    }
+    .stButton > button[kind="primary"] {
+        background: var(--ctm-cyan) !important;
+        color: #081018 !important;
+        border: 2px solid var(--ctm-cyan) !important;
+        font-weight: 700 !important;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        border-color: var(--ctm-cyan) !important;
+        color: var(--ctm-cyan) !important;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background: #75e5ff !important;
+    }
+    .stSelectbox > div > div, .stMultiSelect > div > div {
+        background: var(--ctm-panel-2) !important;
+        border: 2px solid var(--ctm-border) !important;
+        color: var(--ctm-text) !important;
+    }
+    .stTextInput > div > div > input {
+        background: var(--ctm-panel-2) !important;
+        border: 2px solid var(--ctm-border) !important;
+        color: var(--ctm-text) !important;
+    }
+    .stSlider > div > div > div {
+        color: var(--ctm-cyan) !important;
+    }
+    .stRadio > div, .stToggle > div {
+        color: var(--ctm-text) !important;
+    }
+    .stDataFrame, .stDataEditor {
+        border: 2px solid var(--ctm-border) !important;
+        font-size: 1rem !important;
+    }
+    .stDataFrame th, .stDataEditor th {
+        background: var(--ctm-panel-2) !important;
+        color: var(--ctm-text) !important;
+        font-weight: 700 !important;
+    }
+    .stDataFrame td, .stDataEditor td {
+        background: var(--ctm-panel) !important;
+        color: var(--ctm-text) !important;
+    }
+    .risk-pill, .decision-pill {
+        font-size: 12px !important;
+        font-weight: 700 !important;
+        padding: 4px 10px !important;
+        border: 2px solid var(--ctm-border) !important;
+    }
+    .ctm-kpi-label {
+        font-size: .85rem !important;
+        font-weight: 700 !important;
+        color: var(--ctm-muted) !important;
+    }
+    .ctm-kpi-value {
+        font-size: 2rem !important;
+        font-weight: 800 !important;
+        color: var(--ctm-text) !important;
+    }
+    .ctm-eyebrow {
+        font-size: .8rem !important;
+        font-weight: 800 !important;
+        letter-spacing: .2em !important;
+    }
+    .ctm-sidebar-label {
+        font-size: .8rem !important;
+        font-weight: 800 !important;
+    }
+    .stSidebar, [data-testid="stSidebar"] {
+        background: var(--ctm-sidebar-bg) !important;
+        border-right: 2px solid var(--ctm-border) !important;
+    }
+    .stSidebar * {
+        color: var(--ctm-sidebar-text) !important;
+        font-weight: 400 !important;
+    }
+    .path-node {
+        background: var(--ctm-panel-2) !important;
+        border: 2px solid var(--ctm-border) !important;
+        color: var(--ctm-text) !important;
+        font-weight: 600 !important;
+        padding: 10px 14px !important;
+    }
+    .path-card {
+        border: 2px solid var(--ctm-border) !important;
+        padding: 20px !important;
+        margin: 16px 0 !important;
+    }
+    div[data-testid="stForm"], div[data-testid="stExpander"] {
+        background: var(--ctm-panel) !important;
+        border: 2px solid var(--ctm-border) !important;
+        padding: 20px !important;
+        border-radius: 14px !important;
+    }
+    div[data-testid="stExpander"] > div > div {
+        background: var(--ctm-panel) !important;
+    }
+    .stExpander header {
+        color: var(--ctm-text) !important;
+        font-weight: 700 !important;
+        font-size: 1.1rem !important;
+    }
+    .stAlert, .stSuccess, .stError, .stWarning, .stInfo {
+        font-size: 1rem !important;
+        font-weight: 600 !important;
+        border: 2px solid !important;
+        padding: 16px !important;
+    }
+    /* Ensure all text is readable */
+    p, span, div, label, td, th, li {
+        color: var(--ctm-text) !important;
+        opacity: 1 !important;
+    }
+    .muted, [data-testid="stMetricLabel"], [data-testid="stMetricDelta"] {
+        color: var(--ctm-muted) !important;
+        opacity: 0.9 !important;
+    }
     """
+    for key, val in values.items():
+        css = css.replace(f"__{key}__", val)
+    return css
+
 
 def _path_markup(path: dict[str, Any]) -> str:
     nodes = path.get("nodes") or [path.get("source", "Unknown"), path.get("entry", "Entry"), path.get("target", "Target")]
@@ -865,8 +1084,20 @@ def main() -> None:
     import pandas as pd
     import streamlit as st
 
+    # ── Auto-refresh ─────────────────────────────────────────────
+    if "ctm_auto_refresh_count" not in st.session_state:
+        st.session_state["ctm_auto_refresh_count"] = 0
+
+    # ── UX controls (must come before CSS) ───────────────────────
+    theme_mode = st.sidebar.radio("Theme", ("Dark", "Light"), index=0)
+    dark_mode = theme_mode == "Dark"
+
+    auto_refresh = st.sidebar.toggle("Auto-refresh", value=False, key="ctm_auto_refresh_toggle")
+    if auto_refresh:
+        st.sidebar.caption("Reloads findings every 30 seconds")
+
     st.set_page_config(page_title="CTM Security Workbench", page_icon="\U0001f6e1\ufe0f", layout="wide")
-    st.markdown(f"<style>{_theme_css()}</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{_theme_css(dark_mode=dark_mode)}</style>", unsafe_allow_html=True)
 
     st.sidebar.markdown("## CTM")
     st.sidebar.markdown(
@@ -874,6 +1105,50 @@ def main() -> None:
         unsafe_allow_html=True,
     )
     st.sidebar.caption("Contextual Threat Modeler")
+
+    st.sidebar.divider()
+
+    # ── Saved filter presets ─────────────────────────────────────
+    st.sidebar.markdown('<div class="ctm-sidebar-label">Saved filter presets</div>', unsafe_allow_html=True)
+    preset_name = st.sidebar.text_input("Save current filters as", key="preset_name")
+    if st.sidebar.button("Save preset", key="save_preset"):
+        if preset_name:
+            presets = st.session_state.get("ctm_filter_presets", {})
+            presets[preset_name] = {
+                "risk_levels": st.session_state.get("ctm_filter_risk", []),
+                "decisions": st.session_state.get("ctm_filter_decision", []),
+                "owners": st.session_state.get("ctm_filter_owner", []),
+                "cwes": st.session_state.get("ctm_filter_cwe", []),
+                "cves": st.session_state.get("ctm_filter_cve", []),
+                "statuses": st.session_state.get("ctm_filter_status", []),
+                "sla_statuses": st.session_state.get("ctm_filter_sla", []),
+                "minimum_confidence": st.session_state.get("ctm_filter_confidence", 0.0),
+                "search": st.session_state.get("ctm_filter_search", ""),
+            }
+            st.session_state["ctm_filter_presets"] = presets
+            st.sidebar.success(f"Preset '{preset_name}' saved")
+
+    presets = st.session_state.get("ctm_filter_presets", {})
+    if presets:
+        selected_preset = st.sidebar.selectbox(
+            "Load preset",
+            options=["(none)"] + sorted(presets.keys()),
+            key="preset_select",
+        )
+        if selected_preset != "(none)" and st.sidebar.button("Apply preset", key="apply_preset"):
+            preset = presets[selected_preset]
+            st.session_state["ctm_filter_risk"] = preset.get("risk_levels", [])
+            st.session_state["ctm_filter_decision"] = preset.get("decisions", [])
+            st.session_state["ctm_filter_owner"] = preset.get("owners", [])
+            st.session_state["ctm_filter_cwe"] = preset.get("cwes", [])
+            st.session_state["ctm_filter_cve"] = preset.get("cves", [])
+            st.session_state["ctm_filter_status"] = preset.get("statuses", [])
+            st.session_state["ctm_filter_sla"] = preset.get("sla_statuses", [])
+            st.session_state["ctm_filter_confidence"] = preset.get("minimum_confidence", 0.0)
+            st.session_state["ctm_filter_search"] = preset.get("search", "")
+            st.sidebar.success(f"Preset '{selected_preset}' applied")
+
+    st.sidebar.divider()
     findings, source_label = _load_findings(st)
 
     st.markdown(
@@ -1033,31 +1308,49 @@ def main() -> None:
             unsafe_allow_html=True,
         )
         f1, f2, f3, f4 = st.columns(4)
-        risk_filter = f1.multiselect("Risk level", RISK_ORDER, default=list(RISK_ORDER))
+        risk_filter = f1.multiselect(
+            "Risk level", RISK_ORDER, default=list(RISK_ORDER),
+            key="ctm_filter_risk",
+        )
         decision_options = sorted({item.decision for item in findings})
-        decision_filter = f2.multiselect("Decision", decision_options, default=decision_options)
+        decision_filter = f2.multiselect(
+            "Decision", decision_options, default=decision_options,
+            key="ctm_filter_decision",
+        )
         owner_options = sorted({
             str(item.evidence.get("owner") or "unassigned")
             for item in findings
         })
-        owner_filter = f3.multiselect("Owner", owner_options, default=owner_options)
+        owner_filter = f3.multiselect(
+            "Owner", owner_options, default=owner_options,
+            key="ctm_filter_owner",
+        )
         status_options = sorted({
             str(item.vulnerability.get("status") or "discovered")
             for item in findings
         })
-        status_filter = f4.multiselect("Validation status", status_options, default=status_options)
+        status_filter = f4.multiselect(
+            "Validation status", status_options, default=status_options,
+            key="ctm_filter_status",
+        )
 
         f5, f6, f7, f8 = st.columns(4)
         cwe_options = sorted({
             str(item.vulnerability.get("cwe") or "uncategorized")
             for item in findings
         })
-        cwe_filter = f5.multiselect("CWE", cwe_options, default=cwe_options)
+        cwe_filter = f5.multiselect(
+            "CWE", cwe_options, default=cwe_options,
+            key="ctm_filter_cwe",
+        )
         cve_options = sorted({
             str(item.vulnerability.get("cve") or "uncategorized")
             for item in findings
         })
-        cve_filter = f6.multiselect("CVE", cve_options, default=cve_options)
+        cve_filter = f6.multiselect(
+            "CVE", cve_options, default=cve_options,
+            key="ctm_filter_cve",
+        )
         sla_options = [
             "overdue",
             "due-soon",
@@ -1065,10 +1358,19 @@ def main() -> None:
             "exception",
             "unscheduled",
         ]
-        sla_filter = f7.multiselect("SLA status", sla_options, default=sla_options)
-        min_confidence = f8.slider("Minimum confidence", 0.0, 1.0, 0.0, 0.05)
+        sla_filter = f7.multiselect(
+            "SLA status", sla_options, default=sla_options,
+            key="ctm_filter_sla",
+        )
+        min_confidence = f8.slider(
+            "Minimum confidence", 0.0, 1.0, 0.0, 0.05,
+            key="ctm_filter_confidence",
+        )
 
-        search = st.text_input("Search ID, asset, endpoint, or vulnerability")
+        search = st.text_input(
+            "Search ID, asset, endpoint, or vulnerability",
+            key="ctm_filter_search",
+        )
         filtered = filter_findings(
             findings,
             risk_levels=risk_filter,
@@ -1295,13 +1597,47 @@ def main() -> None:
             ),
             unsafe_allow_html=True,
         )
+        import csv as _csv
+        import io as _io
+
+        # Build CSV from current findings
+        csv_buffer = _io.StringIO()
+        csv_writer = _csv.writer(csv_buffer)
+        csv_writer.writerow([
+            "ID", "Asset", "Risk", "Score", "Confidence", "Decision",
+            "Priority", "Endpoint", "Method", "Path", "CWE", "CVE",
+            "Status", "Internet-facing", "Auth required",
+        ])
+        for finding in findings:
+            remediation = build_remediation_plan([finding])
+            priority = remediation[0].get("priority", "") if remediation else ""
+            csv_writer.writerow([
+                finding.id,
+                finding.asset_id,
+                risk_level(float(finding.score)),
+                f"{float(finding.score):.1f}",
+                f"{float(finding.confidence):.2f}",
+                finding.decision,
+                priority,
+                f"{finding.method} {finding.path}".strip(),
+                finding.method,
+                finding.path,
+                finding.vulnerability.get("cwe", ""),
+                finding.vulnerability.get("cve", ""),
+                finding.vulnerability.get("status", "discovered"),
+                finding.exposure.get("internet_facing", False),
+                finding.exposure.get("authentication_required", False),
+            ])
+        csv_content = csv_buffer.getvalue()
+
         formats = (
             ("JSON report", "application/json", render_json(findings), "ctm-report.json"),
             ("HTML report", "text/html", render_html(findings), "ctm-report.html"),
             ("SARIF 2.1.0", "application/sarif+json", render_sarif(findings), "ctm-report.sarif"),
+            ("CSV export", "text/csv", csv_content, "ctm-findings.csv"),
         )
-        r1, r2, r3 = st.columns(3)
-        for (label, mime, content, filename), col in zip(formats, (r1, r2, r3)):
+        r1, r2, r3, r4 = st.columns(4)
+        for (label, mime, content, filename), col in zip(formats, (r1, r2, r3, r4)):
             col.download_button(
                 label,
                 data=content,
@@ -1311,6 +1647,13 @@ def main() -> None:
                 use_container_width=True,
             )
         st.caption("The dashboard does not replace or alter CTM's CLI reporting behavior.")
+
+    # ── Auto-refresh ─────────────────────────────────────────────
+    if auto_refresh:
+        import time
+
+        time.sleep(30)
+        st.rerun()
 
 
 if __name__ == "__main__":
